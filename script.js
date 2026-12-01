@@ -1,3 +1,4 @@
+
 const STORAGE_KEY = "certificate_manager_desktop_v7";
 
 let database = loadDatabase();
@@ -45,8 +46,6 @@ function normalizeData(data) {
       }))
     }));
 
-    // Only load references saved in the Reference Directory.
-    // Do not recreate deleted references from old person records.
     const refs = Array.isArray(source.references) ? source.references : [];
 
     result[type].references = refs.map(r =>
@@ -92,59 +91,18 @@ function loadDatabase() {
   return normalizeData({});
 }
 
-/* LOCAL SAVE + FIREBASE CLOUD SAVE */
-
 function saveDatabase() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
 
-    // Firebase module registers this handler after authentication.
     if (typeof window.cloudSaveHandler === "function") {
       window.cloudSaveHandler(database);
     }
-
   } catch (e) {
     alert("Data could not be saved. Your browser storage may be full.");
     console.error(e);
   }
 }
-
-/*
-  Firebase module uses these functions to read and replace
-  the application database without changing the existing features.
-*/
-
-window.getAppDatabase = function () {
-  return database;
-};
-
-window.replaceAppDatabase = function (data) {
-  database = normalizeData(data);
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
-  } catch (e) {
-    console.error("Could not save cloud data locally:", e);
-  }
-
-  renderDepartment();
-
-  if (selectedListId) {
-    if (currentList()) {
-      renderListPage();
-    } else {
-      selectedListId = null;
-      editMode = false;
-
-      $("listPage").classList.add("d-none");
-      $("departmentScreen").classList.remove("d-none");
-    }
-  }
-};
-
-window.setCloudSaveHandler = function (handler) {
-  window.cloudSaveHandler = handler;
-};
 
 /* HELPERS */
 
@@ -166,13 +124,10 @@ function safeFileName(name) {
 
 function formatDate(value) {
   if (!value) return "";
-
   const parts = String(value).split("-");
-
   if (parts.length === 3 && parts[0].length === 4) {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
-
   return value;
 }
 
@@ -200,7 +155,6 @@ function openDepartment(type) {
     : '<i class="bi bi-mortarboard-fill"></i>';
 
   $("globalSearch").value = "";
-
   renderDepartment();
 }
 
@@ -226,7 +180,6 @@ function backToLists() {
 
 function renderDepartment() {
   if (!currentDepartment) return;
-
   renderStats();
   renderLists();
   renderGlobalSearch();
@@ -267,57 +220,37 @@ function createList() {
   };
 
   departmentData().lists.unshift(list);
-
   saveDatabase();
 
   $("newListName").value = "";
-
   renderDepartment();
   openList(list.id);
 }
 
-/* RENDER LISTS WITH DELETE BUTTON */
+/* RENDER LISTS */
 
 function renderLists() {
   const lists = departmentData().lists;
-
   $("listCount").textContent = `${lists.length} Lists`;
 
   $("listsContainer").innerHTML = lists.length
     ? lists.map(list => `
       <div class="list-card">
-
-        <button
-          type="button"
-          class="list-card-open"
+        <button type="button" class="list-card-open"
           onclick="openList('${escapeHTML(list.id)}')"
           aria-label="Open ${escapeHTML(list.name)}">
-
-          <span class="list-card-icon">
-            <i class="bi bi-folder2-open"></i>
-          </span>
-
+          <span class="list-card-icon"><i class="bi bi-folder2-open"></i></span>
           <span class="list-card-text">
             <strong>${escapeHTML(list.name)}</strong>
-            <small>
-              ${list.people.length} people ·
-              ${list.people.filter(p => p.status === "done").length} completed
-            </small>
+            <small>${list.people.length} people · ${list.people.filter(p => p.status === "done").length} completed</small>
           </span>
-
           <i class="bi bi-chevron-right"></i>
         </button>
-
-        <button
-          type="button"
-          class="list-delete-btn"
-          title="Delete List"
-          aria-label="Delete ${escapeHTML(list.name)}"
+        <button type="button" class="list-delete-btn"
+          title="Delete List" aria-label="Delete ${escapeHTML(list.name)}"
           onclick="requestDeleteList('${escapeHTML(list.id)}')">
-
           <i class="bi bi-trash3-fill"></i>
         </button>
-
       </div>
     `).join("")
     : `
@@ -359,7 +292,6 @@ function requestDeleteList(id) {
       if (selectedListId === id) {
         selectedListId = null;
         editMode = false;
-
         $("listPage").classList.add("d-none");
         $("departmentScreen").classList.remove("d-none");
       }
@@ -378,7 +310,6 @@ function openList(id) {
   selectedListId = id;
   editMode = false;
   currentFilter = "all";
-
   $("personSearch").value = "";
 
   document.querySelectorAll(".filter-btn").forEach(b => {
@@ -398,27 +329,18 @@ function renderListPage() {
   const people = list.people;
 
   $("selectedListTitle").textContent = list.name;
-
   $("selectedListInfo").textContent =
     `${people.length} people · Created ${new Date(list.createdAt).toLocaleDateString("it-IT")}`;
 
   $("listPeopleCount").textContent = people.length;
+  $("listDoneCount").textContent = people.filter(p => p.status === "done").length;
+  $("listPendingCount").textContent = people.filter(p => p.status !== "done").length;
 
-  $("listDoneCount").textContent =
-    people.filter(p => p.status === "done").length;
-
-  $("listPendingCount").textContent =
-    people.filter(p => p.status !== "done").length;
-
-  $("listReferenceCount").textContent =
-    new Set(
-      people
-        .map(p => normalizeReferenceName(p.reference))
-        .filter(Boolean)
-    ).size;
+  $("listReferenceCount").textContent = new Set(
+    people.map(p => normalizeReferenceName(p.reference)).filter(Boolean)
+  ).size;
 
   $("editStatus").classList.toggle("editing", editMode);
-
   $("editStatus").innerHTML = editMode
     ? '<i class="bi bi-pencil-fill"></i> Editing Enabled'
     : '<i class="bi bi-eye"></i> Only List';
@@ -429,10 +351,7 @@ function renderListPage() {
 
   $("addPersonPanel").classList.toggle("d-none", !editMode);
   $("actionHeading").classList.toggle("d-none", !editMode);
-
-  $("peopleTableBody")
-    .closest("table")
-    .classList.toggle("edit-mode", editMode);
+  $("peopleTableBody").closest("table").classList.toggle("edit-mode", editMode);
 
   populateReferenceSelect();
   renderPeople();
@@ -451,7 +370,6 @@ function requestListEdit() {
         renderListPage();
       }
     );
-
     return;
   }
 
@@ -470,22 +388,15 @@ function requestListEdit() {
 
 function setFilter(filter, button) {
   currentFilter = filter;
-
-  document.querySelectorAll(".filter-btn").forEach(b => {
-    b.classList.remove("active");
-  });
-
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
   button.classList.add("active");
-
   renderPeople();
 }
 
 function shortGender(value) {
   const gender = String(value || "").trim().toLowerCase();
-
   if (gender === "m" || gender.startsWith("maschio")) return "M";
   if (gender === "f" || gender.startsWith("femmina")) return "F";
-
   return "";
 }
 
@@ -499,33 +410,18 @@ function renderPeople() {
 
   let people = list.people.filter(p => {
     const text = [
-      p.nome,
-      p.cognome,
-      p.luogo,
-      p.data,
-      formatDate(p.data),
-      p.sesso,
-      p.number,
-      p.reference || "No Reference"
+      p.nome, p.cognome, p.luogo, p.data, formatDate(p.data),
+      p.sesso, p.number, p.reference || "No Reference"
     ].join(" ").toLowerCase();
 
     return text.includes(query);
   });
 
-  if (currentFilter === "done") {
-    people = people.filter(p => p.status === "done");
-  }
-
-  if (currentFilter === "pending") {
-    people = people.filter(p => p.status !== "done");
-  }
+  if (currentFilter === "done") people = people.filter(p => p.status === "done");
+  if (currentFilter === "pending") people = people.filter(p => p.status !== "done");
 
   $("peopleCountLabel").textContent = `${people.length} people`;
-
-  $("emptyListMessage").classList.toggle(
-    "d-none",
-    people.length !== 0
-  );
+  $("emptyListMessage").classList.toggle("d-none", people.length !== 0);
 
   $("peopleTableBody").innerHTML = people.length
     ? people.map((p, i) => `
@@ -538,42 +434,24 @@ function renderPeople() {
         <td>${shortGender(p.sesso)}</td>
         <td title="${escapeHTML(p.number)}">${escapeHTML(p.number)}</td>
         <td title="${escapeHTML(p.reference || "No Reference")}">${escapeHTML(p.reference || "No Reference")}</td>
-        <td>
-          <span
-            class="status-dot ${p.status === "done" ? "status-done" : "status-pending"}"
-            title="${p.status === "done" ? "Complete" : "Pending"}"
-            aria-label="${p.status === "done" ? "Complete" : "Pending"}">
-          </span>
-        </td>
-
+        <td><span class="status-dot ${p.status === "done" ? "status-done" : "status-pending"}"
+          title="${p.status === "done" ? "Complete" : "Pending"}"
+          aria-label="${p.status === "done" ? "Complete" : "Pending"}"></span></td>
         ${editMode ? `
           <td>
             <div class="action-group">
-
-              <button
-                class="action-btn action-done"
-                title="Complete / Undo"
-                aria-label="Complete or undo"
+              <button class="action-btn action-done" title="Complete / Undo"
                 onclick="requestStatus('${escapeHTML(p.id)}')">
                 <i class="bi ${p.status === "done" ? "bi-arrow-counterclockwise" : "bi-check-lg"}"></i>
               </button>
-
-              <button
-                class="action-btn action-edit"
-                title="Edit"
-                aria-label="Edit"
+              <button class="action-btn action-edit" title="Edit"
                 onclick="requestEditPerson('${escapeHTML(p.id)}')">
                 <i class="bi bi-pencil"></i>
               </button>
-
-              <button
-                class="action-btn action-delete"
-                title="Delete"
-                aria-label="Delete"
+              <button class="action-btn action-delete" title="Delete"
                 onclick="requestDeletePerson('${escapeHTML(p.id)}')">
                 <i class="bi bi-trash"></i>
               </button>
-
             </div>
           </td>
         ` : ""}
@@ -584,14 +462,7 @@ function renderPeople() {
 
 /* CONFIRMATION MODAL */
 
-function askConfirm(
-  title,
-  message,
-  details,
-  onYes,
-  returnToModal = null,
-  onNo = null
-) {
+function askConfirm(title, message, details, onYes, returnToModal = null, onNo = null) {
   const confirmElement = $("confirmModal");
   const confirmModal = bootstrap.Modal.getOrCreateInstance(confirmElement);
 
@@ -601,7 +472,6 @@ function askConfirm(
   $("confirmTitle").textContent = title;
   $("confirmMessage").textContent = message;
   $("confirmDetails").textContent = details || "";
-
   $("confirmDetails").classList.toggle("d-none", !details);
 
   const showConfirm = () => confirmModal.show();
@@ -611,12 +481,7 @@ function askConfirm(
     const previousModal = bootstrap.Modal.getInstance(previousElement);
 
     if (previousElement.classList.contains("show") && previousModal) {
-      previousElement.addEventListener(
-        "hidden.bs.modal",
-        showConfirm,
-        { once: true }
-      );
-
+      previousElement.addEventListener("hidden.bs.modal", showConfirm, { once: true });
       previousModal.hide();
     } else {
       showConfirm();
@@ -627,7 +492,6 @@ function askConfirm(
 
   $("confirmYes").onclick = () => {
     const action = pendingAction;
-
     pendingAction = null;
     confirmNoAction = null;
 
@@ -640,7 +504,6 @@ function askConfirm(
 
   $("confirmNo").onclick = () => {
     const noAction = confirmNoAction;
-
     pendingAction = null;
     confirmNoAction = null;
 
@@ -673,11 +536,9 @@ function populateReferenceSelect(selected = "") {
 
 function confirmAddPerson(event) {
   event.preventDefault();
-
   if (!editMode) return;
 
   const form = $("personForm");
-
   if (!form.reportValidity()) return;
 
   const data = formObject(form);
@@ -706,7 +567,6 @@ function confirmAddPerson(event) {
       });
 
       form.reset();
-
       saveDatabase();
       renderListPage();
       renderDepartment();
@@ -724,13 +584,10 @@ function requestStatus(id) {
 
   askConfirm(
     done ? "Mark as DONE?" : "Undo Completion?",
-    done
-      ? "Confirm that this certificate is completed."
-      : "Move this record back to pending.",
+    done ? "Confirm that this certificate is completed." : "Move this record back to pending.",
     `${person.nome} ${person.cognome} · Number: ${person.number}`,
     () => {
       person.status = done ? "done" : "pending";
-
       saveDatabase();
       renderListPage();
       renderDepartment();
@@ -747,9 +604,7 @@ function requestDeletePerson(id) {
     "This record will be permanently deleted from this list. Are you sure?",
     `${person.nome} ${person.cognome} · Number: ${person.number}`,
     () => {
-      currentList().people =
-        currentList().people.filter(p => p.id !== id);
-
+      currentList().people = currentList().people.filter(p => p.id !== id);
       saveDatabase();
       renderListPage();
       renderDepartment();
@@ -785,7 +640,6 @@ function requestEditPerson(id) {
       `).join("");
 
       const oldReference = person.reference || "";
-
       const referenceExists = departmentData().references.some(r =>
         normalizeReferenceName(r.name) === normalizeReferenceName(oldReference)
       );
@@ -803,34 +657,23 @@ function requestEditPerson(id) {
               <option value="">Select</option>
               <option>Maschio</option>
               <option>Femmina</option>
-            </select>
-          `;
+            </select>`;
         } else if (type === "select" && key === "reference") {
           control = `
             <select class="form-select form-select-lg" name="${key}">
               <option value="">No Reference</option>
               ${keepOldReference}
               ${referenceOptions}
-            </select>
-          `;
+            </select>`;
         } else {
-          control = `
-            <input
-              class="form-control form-control-lg"
-              type="${type}"
-              name="${key}"
-              required>
-          `;
+          control = `<input class="form-control form-control-lg" type="${type}" name="${key}" required>`;
         }
 
         return `
           <div class="col-md-6">
-            <label class="form-label">
-              ${label}${key === "reference" ? "" : " *"}
-            </label>
+            <label class="form-label">${label}${key === "reference" ? "" : " *"}</label>
             ${control}
-          </div>
-        `;
+          </div>`;
       }).join("");
 
       editFields.forEach(([key]) => {
@@ -838,39 +681,27 @@ function requestEditPerson(id) {
         if (input) input.value = person[key] || "";
       });
 
-      bootstrap.Modal
-        .getOrCreateInstance($("editPersonModal"))
-        .show();
+      bootstrap.Modal.getOrCreateInstance($("editPersonModal")).show();
     }
   );
 }
 
 function confirmSaveEdit() {
   const form = $("editPersonForm");
-
   if (!form.reportValidity()) return;
 
   const data = formObject(form);
   data.reference = (data.reference || "").trim();
 
-  const person = currentList().people.find(
-    p => p.id === editingPersonId
-  );
-
+  const person = currentList().people.find(p => p.id === editingPersonId);
   if (!person) return;
 
   const summary = editFields.map(([key, label]) =>
-    `${label}: ${
-      key === "data"
-        ? formatDate(data[key])
-        : (data[key] || (key === "reference" ? "No Reference" : ""))
-    }`
+    `${label}: ${key === "data" ? formatDate(data[key]) : (data[key] || (key === "reference" ? "No Reference" : ""))}`
   ).join("\n");
 
   const reopenEditModal = () => {
-    bootstrap.Modal
-      .getOrCreateInstance($("editPersonModal"))
-      .show();
+    bootstrap.Modal.getOrCreateInstance($("editPersonModal")).show();
   };
 
   askConfirm(
@@ -879,15 +710,10 @@ function confirmSaveEdit() {
     summary,
     () => {
       Object.assign(person, data);
-
       saveDatabase();
-
       editingPersonId = null;
 
-      bootstrap.Modal
-        .getOrCreateInstance($("editPersonModal"))
-        .hide();
-
+      bootstrap.Modal.getOrCreateInstance($("editPersonModal")).hide();
       renderListPage();
       renderDepartment();
     },
@@ -900,10 +726,7 @@ function confirmSaveEdit() {
 
 function openReferenceManager() {
   renderReferenceList();
-
-  bootstrap.Modal
-    .getOrCreateInstance($("referenceModal"))
-    .show();
+  bootstrap.Modal.getOrCreateInstance($("referenceModal")).show();
 }
 
 function addReference() {
@@ -917,27 +740,21 @@ function addReference() {
 
   const refs = departmentData().references;
 
-  if (refs.some(
-    r => normalizeReferenceName(r.name) === normalizeReferenceName(name)
+  if (refs.some(r =>
+    normalizeReferenceName(r.name) === normalizeReferenceName(name)
   )) {
     alert("This reference already exists.");
     return;
   }
 
-  refs.push({
-    id: uid(),
-    name
-  });
-
+  refs.push({ id: uid(), name });
   input.value = "";
 
   saveDatabase();
   renderReferenceList();
   renderDepartment();
 
-  if (selectedListId) {
-    renderListPage();
-  }
+  if (selectedListId) renderListPage();
 }
 
 /* REFERENCE PEOPLE AND USAGE */
@@ -948,14 +765,8 @@ function getReferencePeople(referenceName) {
 
   departmentData().lists.forEach(list => {
     list.people.forEach(person => {
-      if (
-        normalizeReferenceName(person.reference) === targetName
-      ) {
-        result.push({
-          listId: list.id,
-          listName: list.name,
-          person
-        });
+      if (normalizeReferenceName(person.reference) === targetName) {
+        result.push({ listId: list.id, listName: list.name, person });
       }
     });
   });
@@ -998,40 +809,21 @@ function renderReferenceList() {
       return `
         <div class="reference-row">
           <div>
-            <button
-              class="reference-name-button"
-              onclick="showReferenceLists('${escapeHTML(r.id)}')">
-
-              <i class="bi bi-bookmark-fill text-primary"></i>
-              ${escapeHTML(r.name)}
+            <button class="reference-name-button" onclick="showReferenceLists('${escapeHTML(r.id)}')">
+              <i class="bi bi-bookmark-fill text-primary"></i> ${escapeHTML(r.name)}
             </button>
-
             <br>
-
-            <small>
-              ${people.length} people · Used in ${usage.length} lists
-            </small>
+            <small>${people.length} people · Used in ${usage.length} lists</small>
           </div>
-
           <div class="reference-actions">
-            <button
-              class="btn btn-outline-primary btn-sm"
-              onclick="showReferenceLists('${escapeHTML(r.id)}')">
-
-              <i class="bi bi-people"></i>
-              View People & Lists
+            <button class="btn btn-outline-primary btn-sm" onclick="showReferenceLists('${escapeHTML(r.id)}')">
+              <i class="bi bi-people"></i> View People & Lists
             </button>
-
-            <button
-              class="btn btn-outline-danger btn-sm"
-              onclick="deleteReference('${escapeHTML(r.id)}')">
-
-              <i class="bi bi-trash"></i>
-              Delete
+            <button class="btn btn-outline-danger btn-sm" onclick="deleteReference('${escapeHTML(r.id)}')">
+              <i class="bi bi-trash"></i> Delete
             </button>
           </div>
-        </div>
-      `;
+        </div>`;
     }).join("")
     : '<p class="text-secondary text-center py-4">No references created yet.</p>';
 }
@@ -1039,10 +831,7 @@ function renderReferenceList() {
 /* REFERENCE DETAILS */
 
 function showReferenceLists(referenceId) {
-  const ref = departmentData().references.find(
-    r => r.id === referenceId
-  );
-
+  const ref = departmentData().references.find(r => r.id === referenceId);
   if (!ref) return;
 
   const usage = getReferenceUsage(ref.name);
@@ -1052,100 +841,46 @@ function showReferenceLists(referenceId) {
 
   $("referenceDetailsBody").innerHTML = `
     <div class="row g-3 mb-4">
-
-      <div class="col-6">
-        <div class="stat-card stat-blue">
-          <span>Total People</span>
-          <strong>${people.length}</strong>
-        </div>
-      </div>
-
-      <div class="col-6">
-        <div class="stat-card stat-purple">
-          <span>Total Lists</span>
-          <strong>${usage.length}</strong>
-        </div>
-      </div>
-
+      <div class="col-6"><div class="stat-card stat-blue"><span>Total People</span><strong>${people.length}</strong></div></div>
+      <div class="col-6"><div class="stat-card stat-purple"><span>Total Lists</span><strong>${usage.length}</strong></div></div>
     </div>
-
     <h5 class="fw-bold mb-3">People Using This Reference</h5>
-
     ${usage.length ? usage.map(item => `
       <div class="reference-list-group">
-
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-
           <h6 class="mb-0">
             <i class="bi bi-folder2-open text-primary"></i>
             ${escapeHTML(item.listName)}
             <span class="badge text-bg-light">${item.count} people</span>
           </h6>
-
-          <button
-            class="btn btn-primary btn-sm"
-            onclick="openListFromReference('${escapeHTML(item.listId)}')">
-            Open List
-          </button>
-
+          <button class="btn btn-primary btn-sm" onclick="openListFromReference('${escapeHTML(item.listId)}')">Open List</button>
         </div>
-
         <div class="reference-person-list">
-
           ${item.people.map(person => `
             <div class="reference-person">
-
               <div>
-                <strong>
-                  ${escapeHTML(person.nome)}
-                  ${escapeHTML(person.cognome)}
-                </strong>
-
-                <small>
-                  Number: ${escapeHTML(person.number)}
-                  · ${escapeHTML(shortGender(person.sesso))}
-                  · ${person.status === "done" ? "DONE" : "PENDING"}
-                </small>
+                <strong>${escapeHTML(person.nome)} ${escapeHTML(person.cognome)}</strong>
+                <small>Number: ${escapeHTML(person.number)} · ${escapeHTML(shortGender(person.sesso))} · ${person.status === "done" ? "DONE" : "PENDING"}</small>
               </div>
-
-              <button
-                class="btn btn-outline-primary btn-sm"
-                onclick="openListFromReference('${escapeHTML(item.listId)}')">
-                View List
-              </button>
-
+              <button class="btn btn-outline-primary btn-sm" onclick="openListFromReference('${escapeHTML(item.listId)}')">View List</button>
             </div>
           `).join("")}
-
         </div>
       </div>
-    `).join("") : `
-      <div class="empty-lists">
-        No people are using this reference yet.
-      </div>
-    `}
+    `).join("") : '<div class="empty-lists">No people are using this reference yet.</div>'}
   `;
 
-  bootstrap.Modal
-    .getOrCreateInstance($("referenceDetailsModal"))
-    .show();
+  bootstrap.Modal.getOrCreateInstance($("referenceDetailsModal")).show();
 }
 
 function openListFromReference(listId) {
-  const detailsModal = bootstrap.Modal.getInstance(
-    $("referenceDetailsModal")
-  );
-
-  const managerModal = bootstrap.Modal.getInstance(
-    $("referenceModal")
-  );
+  const detailsModal = bootstrap.Modal.getInstance($("referenceDetailsModal"));
+  const managerModal = bootstrap.Modal.getInstance($("referenceModal"));
 
   if (detailsModal) detailsModal.hide();
   if (managerModal) managerModal.hide();
 
-  setTimeout(() => {
-    openList(listId);
-  }, 350);
+  setTimeout(() => openList(listId), 350);
 }
 
 /* DELETE REFERENCE */
@@ -1162,27 +897,24 @@ function deleteReference(id) {
 
   const details = count
     ? [
-        `${count} people in ${used.length} lists currently use "${ref.name}".`,
-        "",
-        "If you continue:",
-        "1. The Reference Directory entry will be deleted.",
-        "2. The matching Reference field will be cleared from all those people.",
-        "3. Other person information and all lists will remain unchanged.",
-        "",
-        "This action cannot be undone."
-      ].join("\n")
+      `${count} people in ${used.length} lists currently use "${ref.name}".`,
+      "",
+      "If you continue:",
+      "1. The Reference Directory entry will be deleted.",
+      "2. The matching Reference field will be cleared from all those people.",
+      "3. Other person information and all lists will remain unchanged.",
+      "",
+      "This action cannot be undone."
+    ].join("\n")
     : [
-        `"${ref.name}" is not currently used by any person.`,
-        "",
-        "Only the Reference Directory entry will be deleted."
-      ].join("\n");
+      `"${ref.name}" is not currently used by any person.`,
+      "",
+      "Only the Reference Directory entry will be deleted."
+    ].join("\n");
 
   const reopenManager = () => {
     renderReferenceList();
-
-    bootstrap.Modal
-      .getOrCreateInstance($("referenceModal"))
-      .show();
+    bootstrap.Modal.getOrCreateInstance($("referenceModal")).show();
   };
 
   askConfirm(
@@ -1191,32 +923,20 @@ function deleteReference(id) {
     details,
     () => {
       const targetName = normalizeReferenceName(ref.name);
+      dept.references = dept.references.filter(r => r.id !== id);
 
-      // Remove the reference from the directory.
-      dept.references = dept.references.filter(
-        r => r.id !== id
-      );
-
-      // Clear this reference from every person in every list
-      // belonging to the currently selected department.
       dept.lists.forEach(list => {
         list.people.forEach(person => {
-          if (
-            normalizeReferenceName(person.reference) === targetName
-          ) {
+          if (normalizeReferenceName(person.reference) === targetName) {
             person.reference = "";
           }
         });
       });
 
       saveDatabase();
-
       renderDepartment();
 
-      if (selectedListId) {
-        renderListPage();
-      }
-
+      if (selectedListId) renderListPage();
       reopenManager();
     },
     "referenceModal",
@@ -1242,45 +962,23 @@ function renderGlobalSearch() {
   departmentData().lists.forEach(list => {
     list.people.forEach(person => {
       const text = [
-        person.nome,
-        person.cognome,
-        person.number,
-        person.reference || "No Reference",
-        person.luogo,
-        person.data,
-        formatDate(person.data),
-        person.sesso
+        person.nome, person.cognome, person.number,
+        person.reference || "No Reference", person.luogo,
+        person.data, formatDate(person.data), person.sesso
       ].join(" ").toLowerCase();
 
-      if (text.includes(q)) {
-        matches.push({ list, person });
-      }
+      if (text.includes(q)) matches.push({ list, person });
     });
   });
 
   box.innerHTML = matches.length
     ? matches.slice(0, 100).map(x => `
       <div class="global-result">
-
         <div>
-          <strong>
-            ${escapeHTML(x.person.nome)}
-            ${escapeHTML(x.person.cognome)}
-          </strong>
-
-          <small>
-            ${escapeHTML(x.list.name)}
-            · Number: ${escapeHTML(x.person.number)}
-            · Reference: ${escapeHTML(x.person.reference || "No Reference")}
-          </small>
+          <strong>${escapeHTML(x.person.nome)} ${escapeHTML(x.person.cognome)}</strong>
+          <small>${escapeHTML(x.list.name)} · Number: ${escapeHTML(x.person.number)} · Reference: ${escapeHTML(x.person.reference || "No Reference")}</small>
         </div>
-
-        <button
-          class="btn btn-outline-primary btn-sm"
-          onclick="openList('${escapeHTML(x.list.id)}')">
-          Open List
-        </button>
-
+        <button class="btn btn-outline-primary btn-sm" onclick="openList('${escapeHTML(x.list.id)}')">Open List</button>
       </div>
     `).join("")
     : '<p class="text-secondary small">No matching records found.</p>';
@@ -1293,15 +991,8 @@ function csvCell(value) {
 }
 
 function downloadCSVRows(rows, filename) {
-  const csv = rows
-    .map(row => row.map(csvCell).join(","))
-    .join("\r\n");
-
-  downloadFile(
-    "\uFEFF" + csv,
-    filename,
-    "text/csv;charset=utf-8"
-  );
+  const csv = rows.map(row => row.map(csvCell).join(",")).join("\r\n");
+  downloadFile("\uFEFF" + csv, filename, "text/csv;charset=utf-8");
 }
 
 function exportCSV() {
@@ -1318,35 +1009,16 @@ function exportCSV() {
   }
 
   const rows = [
-    [
-      "Serial Number",
-      "Nome",
-      "Cognome",
-      "Luogo di nascita",
-      "Data di nascita",
-      "Sesso",
-      "Number",
-      "Reference",
-      "Status"
-    ],
-
+    ["Serial Number", "Nome", "Cognome", "Luogo di nascita", "Data di nascita", "Sesso", "Number", "Reference", "Status"],
     ...list.people.map((p, index) => [
-      index + 1,
-      p.nome,
-      p.cognome,
-      p.luogo,
-      formatDate(p.data),
-      shortGender(p.sesso),
-      p.number,
+      index + 1, p.nome, p.cognome, p.luogo,
+      formatDate(p.data), shortGender(p.sesso), p.number,
       p.reference || "No Reference",
       p.status === "done" ? "Complete" : "Pending"
     ])
   ];
 
-  downloadCSVRows(
-    rows,
-    `${safeFileName(list.name)}.csv`
-  );
+  downloadCSVRows(rows, `${safeFileName(list.name)}.csv`);
 }
 
 /* BACKUP AND RESTORE */
@@ -1366,9 +1038,7 @@ function downloadFile(content, name, type) {
 
   a.href = url;
   a.download = name;
-
   document.body.appendChild(a);
-
   a.click();
   a.remove();
 
@@ -1397,7 +1067,6 @@ function restoreBackup(event) {
         "Make sure you have downloaded a backup of your current data.",
         () => {
           database = restored;
-
           saveDatabase();
 
           selectedListId = null;
@@ -1409,7 +1078,6 @@ function restoreBackup(event) {
           renderDepartment();
         }
       );
-
     } catch (e) {
       alert("Invalid backup file.");
       console.error(e);
@@ -1429,3 +1097,29 @@ function restoreBackup(event) {
 /* INITIAL LOAD */
 
 renderDepartment();
+
+/* FIREBASE DATABASE BRIDGE */
+
+window.getAppDatabase = function () {
+  return database;
+};
+
+window.replaceAppDatabase = function (data) {
+  database = normalizeData(data);
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+
+  renderDepartment();
+
+  if (selectedListId) {
+    if (currentList()) {
+      renderListPage();
+    } else {
+      backToLists();
+    }
+  }
+};
+
+window.setCloudSaveHandler = function (handler) {
+  window.cloudSaveHandler = handler;
+};
