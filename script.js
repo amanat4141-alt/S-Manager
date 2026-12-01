@@ -92,14 +92,59 @@ function loadDatabase() {
   return normalizeData({});
 }
 
+/* LOCAL SAVE + FIREBASE CLOUD SAVE */
+
 function saveDatabase() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+
+    // Firebase module registers this handler after authentication.
+    if (typeof window.cloudSaveHandler === "function") {
+      window.cloudSaveHandler(database);
+    }
+
   } catch (e) {
     alert("Data could not be saved. Your browser storage may be full.");
     console.error(e);
   }
 }
+
+/*
+  Firebase module uses these functions to read and replace
+  the application database without changing the existing features.
+*/
+
+window.getAppDatabase = function () {
+  return database;
+};
+
+window.replaceAppDatabase = function (data) {
+  database = normalizeData(data);
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+  } catch (e) {
+    console.error("Could not save cloud data locally:", e);
+  }
+
+  renderDepartment();
+
+  if (selectedListId) {
+    if (currentList()) {
+      renderListPage();
+    } else {
+      selectedListId = null;
+      editMode = false;
+
+      $("listPage").classList.add("d-none");
+      $("departmentScreen").classList.remove("d-none");
+    }
+  }
+};
+
+window.setCloudSaveHandler = function (handler) {
+  window.cloudSaveHandler = handler;
+};
 
 /* HELPERS */
 
@@ -962,6 +1007,7 @@ function renderReferenceList() {
             </button>
 
             <br>
+
             <small>
               ${people.length} people · Used in ${usage.length} lists
             </small>
@@ -1271,7 +1317,6 @@ function exportCSV() {
     return;
   }
 
-  // Serial Number is the FIRST column.
   const rows = [
     [
       "Serial Number",
