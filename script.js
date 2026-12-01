@@ -135,6 +135,12 @@ function normalizeReferenceName(value) {
   return String(value || "").trim().toLowerCase();
 }
 
+/* CONSISTENT NAME DISPLAY */
+
+function fullPersonName(person) {
+  return `${person.cognome || ""} ${person.nome || ""}`.trim();
+}
+
 /* PAGE NAVIGATION */
 
 function openDepartment(type) {
@@ -410,7 +416,7 @@ function renderPeople() {
 
   let people = list.people.filter(p => {
     const text = [
-      p.nome, p.cognome, p.luogo, p.data, formatDate(p.data),
+      p.cognome, p.nome, p.luogo, p.data, formatDate(p.data),
       p.sesso, p.number, p.reference || "No Reference"
     ].join(" ").toLowerCase();
 
@@ -427,8 +433,8 @@ function renderPeople() {
     ? people.map((p, i) => `
       <tr>
         <td>${i + 1}</td>
-        <td title="${escapeHTML(p.nome)}">${escapeHTML(p.nome)}</td>
         <td title="${escapeHTML(p.cognome)}">${escapeHTML(p.cognome)}</td>
+        <td title="${escapeHTML(p.nome)}">${escapeHTML(p.nome)}</td>
         <td title="${escapeHTML(p.luogo)}">${escapeHTML(p.luogo)}</td>
         <td>${escapeHTML(formatDate(p.data))}</td>
         <td>${shortGender(p.sesso)}</td>
@@ -545,8 +551,8 @@ function confirmAddPerson(event) {
   data.reference = (data.reference || "").trim();
 
   const summary = [
-    `Nome: ${data.nome}`,
     `Cognome: ${data.cognome}`,
+    `Nome: ${data.nome}`,
     `Luogo di nascita: ${data.luogo}`,
     `Data di nascita: ${formatDate(data.data)}`,
     `Sesso: ${data.sesso}`,
@@ -585,7 +591,7 @@ function requestStatus(id) {
   askConfirm(
     done ? "Mark as DONE?" : "Undo Completion?",
     done ? "Confirm that this certificate is completed." : "Move this record back to pending.",
-    `${person.nome} ${person.cognome} · Number: ${person.number}`,
+    `${fullPersonName(person)} · Number: ${person.number}`,
     () => {
       person.status = done ? "done" : "pending";
       saveDatabase();
@@ -602,7 +608,7 @@ function requestDeletePerson(id) {
   askConfirm(
     "Delete This Person?",
     "This record will be permanently deleted from this list. Are you sure?",
-    `${person.nome} ${person.cognome} · Number: ${person.number}`,
+    `${fullPersonName(person)} · Number: ${person.number}`,
     () => {
       currentList().people = currentList().people.filter(p => p.id !== id);
       saveDatabase();
@@ -615,8 +621,8 @@ function requestDeletePerson(id) {
 /* EDIT PERSON */
 
 const editFields = [
-  ["nome", "Nome", "text"],
   ["cognome", "Cognome", "text"],
+  ["nome", "Nome", "text"],
   ["luogo", "Luogo di nascita", "text"],
   ["data", "Data di nascita", "date"],
   ["sesso", "Sesso", "select"],
@@ -631,7 +637,7 @@ function requestEditPerson(id) {
   askConfirm(
     "Edit This Person?",
     "Do you want to open this record for editing?",
-    `${person.nome} ${person.cognome}`,
+    fullPersonName(person),
     () => {
       editingPersonId = id;
 
@@ -859,7 +865,7 @@ function showReferenceLists(referenceId) {
           ${item.people.map(person => `
             <div class="reference-person">
               <div>
-                <strong>${escapeHTML(person.nome)} ${escapeHTML(person.cognome)}</strong>
+                <strong>${escapeHTML(fullPersonName(person))}</strong>
                 <small>Number: ${escapeHTML(person.number)} · ${escapeHTML(shortGender(person.sesso))} · ${person.status === "done" ? "DONE" : "PENDING"}</small>
               </div>
               <button class="btn btn-outline-primary btn-sm" onclick="openListFromReference('${escapeHTML(item.listId)}')">View List</button>
@@ -962,7 +968,7 @@ function renderGlobalSearch() {
   departmentData().lists.forEach(list => {
     list.people.forEach(person => {
       const text = [
-        person.nome, person.cognome, person.number,
+        person.cognome, person.nome, person.number,
         person.reference || "No Reference", person.luogo,
         person.data, formatDate(person.data), person.sesso
       ].join(" ").toLowerCase();
@@ -975,7 +981,7 @@ function renderGlobalSearch() {
     ? matches.slice(0, 100).map(x => `
       <div class="global-result">
         <div>
-          <strong>${escapeHTML(x.person.nome)} ${escapeHTML(x.person.cognome)}</strong>
+          <strong>${escapeHTML(fullPersonName(x.person))}</strong>
           <small>${escapeHTML(x.list.name)} · Number: ${escapeHTML(x.person.number)} · Reference: ${escapeHTML(x.person.reference || "No Reference")}</small>
         </div>
         <button class="btn btn-outline-primary btn-sm" onclick="openList('${escapeHTML(x.list.id)}')">Open List</button>
@@ -1009,9 +1015,9 @@ function exportCSV() {
   }
 
   const rows = [
-    ["Serial Number", "Nome", "Cognome", "Luogo di nascita", "Data di nascita", "Sesso", "Number", "Reference", "Status"],
+    ["Serial Number", "Cognome", "Nome", "Luogo di nascita", "Data di nascita", "Sesso", "Number", "Reference", "Status"],
     ...list.people.map((p, index) => [
-      index + 1, p.nome, p.cognome, p.luogo,
+      index + 1, p.cognome, p.nome, p.luogo,
       formatDate(p.data), shortGender(p.sesso), p.number,
       p.reference || "No Reference",
       p.status === "done" ? "Complete" : "Pending"
