@@ -1,4 +1,3 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
 import {
@@ -18,31 +17,20 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-/* =====================================
-   FIREBASE CONFIGURATION
-===================================== */
-
 const firebaseConfig = {
-  apiKey: "AIzaSyArrU5Vuphyw50qc3K1Q73WqG7yDhGeIw",
-  authDomain: "fir-manager-e2e8e.firebaseapp.com",
-  projectId: "fir-manager-e2e8e",
-  storageBucket: "fir-manager-e2e8e.firebasestorage.app",
+  apiKey: "AIzaSyArrU5Vuphyw50qc3K1Q73wGqY7cDhGeIw",
+  authDomain: "fir-manager-e2e8c.firebaseapp.com",
+  databaseURL: "https://fir-manager-e2e8c-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "fir-manager-e2e8c",
+  storageBucket: "fir-manager-e2e8c.firebasestorage.app",
   messagingSenderId: "56081179978",
-  appId: "1:56081179978:web:05faa026cb4729452ccdb3",
-  measurementId: "G-LWGCBR12H6"
+  appId: "1:56081179978:web:8b6d3972dc39f0652ccdb3",
+  measurementId: "G-XF71L21146"
 };
-
-/* =====================================
-   INITIALIZE FIREBASE
-===================================== */
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-
-/* =====================================
-   ELEMENTS
-===================================== */
 
 const $ = id => document.getElementById(id);
 
@@ -50,35 +38,23 @@ const authScreen = $("authScreen");
 const appWorkspace = $("appWorkspace");
 const loginSection = $("loginSection");
 const registerSection = $("registerSection");
-
 const loginForm = $("loginForm");
 const registerForm = $("registerForm");
-
 const authMessage = $("authMessage");
 const accountEmail = $("accountEmail");
 const syncStatus = $("syncStatus");
 const logoutButton = $("logoutButton");
-
 const loginButton = $("loginButton");
 const registerButton = $("registerButton");
-
-/* =====================================
-   SYNC VARIABLES
-===================================== */
 
 let currentUser = null;
 let unsubscribeCloud = null;
 let saveTimer = null;
-
 let cloudReady = false;
 let applyingCloudData = false;
 let lastSavedJSON = "";
 
 const SAVE_DELAY = 800;
-
-/* =====================================
-   UI HELPERS
-===================================== */
 
 function showMessage(message, type = "danger") {
   authMessage.textContent = message;
@@ -87,35 +63,22 @@ function showMessage(message, type = "danger") {
 
 function setSyncStatus(message, type = "") {
   syncStatus.textContent = message;
-
-  syncStatus.classList.remove(
-    "sync-success",
-    "sync-error"
-  );
-
-  if (type === "success") {
-    syncStatus.classList.add("sync-success");
-  }
-
-  if (type === "error") {
-    syncStatus.classList.add("sync-error");
-  }
+  syncStatus.classList.remove("sync-success", "sync-error");
+  if (type === "success") syncStatus.classList.add("sync-success");
+  if (type === "error") syncStatus.classList.add("sync-error");
 }
 
 function showLoginScreen() {
   authScreen.classList.remove("d-none");
   appWorkspace.classList.add("d-none");
-
   accountEmail.textContent = "";
   logoutButton.classList.add("d-none");
-
   setSyncStatus("Not connected");
 }
 
 function showAppScreen(user) {
   authScreen.classList.add("d-none");
   appWorkspace.classList.remove("d-none");
-
   accountEmail.textContent = user.email || "";
   logoutButton.classList.remove("d-none");
 }
@@ -138,10 +101,6 @@ function friendlyError(error) {
     "Something went wrong. Please try again.";
 }
 
-/* =====================================
-   LOGIN / REGISTER SWITCH
-===================================== */
-
 $("showRegister").addEventListener("click", () => {
   loginSection.classList.add("d-none");
   registerSection.classList.remove("d-none");
@@ -154,10 +113,6 @@ $("showLogin").addEventListener("click", () => {
   showMessage("");
 });
 
-/* =====================================
-   LOGIN
-===================================== */
-
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -166,7 +121,6 @@ loginForm.addEventListener("submit", async event => {
 
   loginButton.disabled = true;
   loginButton.textContent = "Logging in...";
-
   showMessage("");
 
   try {
@@ -178,10 +132,6 @@ loginForm.addEventListener("submit", async event => {
     loginButton.textContent = "Login";
   }
 });
-
-/* =====================================
-   CREATE ACCOUNT
-===================================== */
 
 registerForm.addEventListener("submit", async event => {
   event.preventDefault();
@@ -202,7 +152,6 @@ registerForm.addEventListener("submit", async event => {
 
   registerButton.disabled = true;
   registerButton.textContent = "Creating account...";
-
   showMessage("");
 
   try {
@@ -215,23 +164,9 @@ registerForm.addEventListener("submit", async event => {
   }
 });
 
-/* =====================================
-   FIRESTORE DOCUMENT
-===================================== */
-
 function getUserDocument(user) {
-  return doc(
-    db,
-    "users",
-    user.uid,
-    "appData",
-    "main"
-  );
+  return doc(db, "users", user.uid, "appData", "main");
 }
-
-/* =====================================
-   STOP PREVIOUS SYNC
-===================================== */
 
 function stopCloudSync() {
   cloudReady = false;
@@ -253,22 +188,14 @@ function stopCloudSync() {
   window.setCloudSaveHandler(null);
 }
 
-/* =====================================
-   SAVE DATA TO FIRESTORE
-===================================== */
-
 async function saveToCloud(data) {
-  if (!currentUser || !cloudReady || applyingCloudData) {
-    return;
-  }
+  if (!currentUser || !cloudReady || applyingCloudData) return;
 
   const user = currentUser;
   const database = getUserDocument(user);
   const json = JSON.stringify(data);
 
-  if (json === lastSavedJSON) {
-    return;
-  }
+  if (json === lastSavedJSON) return;
 
   try {
     setSyncStatus("Saving...", "");
@@ -282,7 +209,6 @@ async function saveToCloud(data) {
       lastSavedJSON = json;
       setSyncStatus("Cloud synced", "success");
     }
-
   } catch (error) {
     console.error("Cloud save error:", error);
     setSyncStatus("Sync failed", "error");
@@ -290,35 +216,23 @@ async function saveToCloud(data) {
   }
 }
 
-/* =====================================
-   DEBOUNCED CLOUD SAVE
-===================================== */
-
 function scheduleCloudSave(data) {
-  if (!currentUser || !cloudReady || applyingCloudData) {
-    return;
-  }
+  if (!currentUser || !cloudReady || applyingCloudData) return;
 
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-  }
+  if (saveTimer) clearTimeout(saveTimer);
 
   setSyncStatus("Changes pending...", "");
 
   const userId = currentUser.uid;
 
   saveTimer = setTimeout(() => {
-    if (!currentUser || currentUser.uid !== userId) {
-      return;
-    }
+    saveTimer = null;
+
+    if (!currentUser || currentUser.uid !== userId) return;
 
     saveToCloud(data);
   }, SAVE_DELAY);
 }
-
-/* =====================================
-   LOAD CLOUD DATA
-===================================== */
 
 async function initializeUserData(user) {
   stopCloudSync();
@@ -336,10 +250,7 @@ async function initializeUserData(user) {
 
     const documentSnapshot = await getDoc(userDocument);
 
-    // Check whether the user changed while loading.
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
-      return;
-    }
+    if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
 
     if (documentSnapshot.exists()) {
       const cloudData = documentSnapshot.data()?.data;
@@ -349,9 +260,7 @@ async function initializeUserData(user) {
 
         window.replaceAppDatabase(cloudData);
 
-        lastSavedJSON = JSON.stringify(
-          window.getAppDatabase()
-        );
+        lastSavedJSON = JSON.stringify(window.getAppDatabase());
 
         applyingCloudData = false;
 
@@ -359,10 +268,7 @@ async function initializeUserData(user) {
       } else {
         throw new Error("Cloud data format is invalid.");
       }
-
     } else {
-      // First login on this account:
-      // Upload existing local data to Firestore.
       await setDoc(userDocument, {
         data: localData,
         updatedAt: serverTimestamp()
@@ -373,15 +279,12 @@ async function initializeUserData(user) {
       setSyncStatus("First backup completed", "success");
     }
 
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
-      return;
-    }
+    if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
 
     cloudReady = true;
 
     window.setCloudSaveHandler(scheduleCloudSave);
 
-    // Listen for changes from other devices.
     unsubscribeCloud = onSnapshot(
       userDocument,
       snapshot => {
@@ -392,24 +295,14 @@ async function initializeUserData(user) {
 
         const cloudJSON = JSON.stringify(cloudData);
 
-        // Ignore the same data that is already on this device.
-        if (cloudJSON === lastSavedJSON) {
-          return;
-        }
-
-        // If a local save is waiting, don't overwrite it.
-        if (saveTimer) {
-          return;
-        }
+        if (cloudJSON === lastSavedJSON) return;
+        if (saveTimer) return;
 
         applyingCloudData = true;
 
         try {
           window.replaceAppDatabase(cloudData);
-          lastSavedJSON = JSON.stringify(
-            window.getAppDatabase()
-          );
-
+          lastSavedJSON = JSON.stringify(window.getAppDatabase());
           setSyncStatus("Updated from cloud", "success");
         } finally {
           applyingCloudData = false;
@@ -420,10 +313,10 @@ async function initializeUserData(user) {
         setSyncStatus("Sync connection failed", "error");
       }
     );
-
   } catch (error) {
     console.error("Cloud initialization error:", error);
     cloudReady = false;
+    applyingCloudData = false;
     window.setCloudSaveHandler(null);
     setSyncStatus("Cloud loading failed", "error");
 
@@ -435,19 +328,11 @@ async function initializeUserData(user) {
   }
 }
 
-/* =====================================
-   LOGOUT
-===================================== */
-
 logoutButton.addEventListener("click", async () => {
-  const confirmed = confirm(
-    "Are you sure you want to logout?"
-  );
-
+  const confirmed = confirm("Are you sure you want to logout?");
   if (!confirmed) return;
 
   try {
-    // Finish any pending save before logout.
     if (saveTimer && currentUser && cloudReady) {
       clearTimeout(saveTimer);
       saveTimer = null;
@@ -456,16 +341,11 @@ logoutButton.addEventListener("click", async () => {
     }
 
     await signOut(auth);
-
   } catch (error) {
     console.error("Logout error:", error);
     alert(friendlyError(error));
   }
 });
-
-/* =====================================
-   AUTHENTICATION STATE
-===================================== */
 
 onAuthStateChanged(auth, async user => {
   if (user) {
