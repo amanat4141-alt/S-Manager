@@ -488,6 +488,7 @@ async function initializeUserCloud(user, operation) {
     if (operation !== authOperation) return;
 
     cloudReady = true;
+    window.setCloudSaveHandler(scheduleCloudSave);
 
     startRealtimeSync(user, operation);
 
