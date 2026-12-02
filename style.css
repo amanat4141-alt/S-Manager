@@ -2061,3 +2061,145 @@ textarea:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+
+
+
+/* =========================================================
+   NEW FEATURES: STICKY LIST BAR, RENAME & REFERENCE SEARCH
+   Add these rules at the END of your existing style.css
+========================================================= */
+
+.list-sticky-bar {
+  position: sticky;
+  top: 76px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: -10px 0 22px;
+  padding: 12px 14px;
+  border: 1px solid rgba(225, 229, 244, .95);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 5px 18px rgba(48, 61, 110, .08);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.list-sticky-bar .back-btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 8px 13px;
+}
+
+.list-sticky-bar .edit-controls {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+.list-sticky-bar .edit-status {
+  white-space: nowrap;
+}
+
+.list-sticky-bar #listEditButton {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.list-title-heading {
+  align-items: flex-start;
+  margin-top: 0;
+}
+
+.list-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.list-title-line h2 {
+  margin: 0;
+}
+
+.reference-search-wrap .form-control {
+  border-color: #d7d9ed;
+}
+
+.reference-row > div:first-child {
+  min-width: 0;
+}
+
+@media (max-width: 767.98px) {
+  .list-sticky-bar {
+    top: 62px;
+    margin: -5px 0 18px;
+    padding: 9px;
+    gap: 7px;
+    border-radius: 12px;
+  }
+
+  .list-sticky-bar .back-btn {
+    min-height: 39px;
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+
+  .list-sticky-bar .edit-controls {
+    width: auto;
+    gap: 6px;
+  }
+
+  .list-sticky-bar .edit-status {
+    padding: 7px 8px;
+    font-size: 9px;
+  }
+
+  .list-sticky-bar #listEditButton {
+    min-height: 39px;
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+
+  .list-title-heading {
+    margin-bottom: 16px;
+  }
+
+  .list-title-line {
+    gap: 7px;
+  }
+
+  .list-title-line h2 {
+    font-size: 20px;
+  }
+
+  .list-title-line .btn {
+    padding: 5px 8px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .list-sticky-bar {
+    padding: 7px;
+    gap: 5px;
+  }
+
+  .list-sticky-bar .back-btn {
+    font-size: 9px;
+    padding: 6px 7px;
+  }
+
+  .list-sticky-bar .edit-status {
+    display: none;
+  }
+
+  .list-sticky-bar #listEditButton {
+    font-size: 9px;
+    padding: 6px 7px;
+  }
+}
+
