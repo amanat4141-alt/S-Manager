@@ -19,7 +19,7 @@
     <div class="brand-icon"><i class="bi bi-award-fill"></i></div>
     <div>
       <h1>Certificate Manager</h1>
-      <small>Certificate & People Management</small>
+      <small>Certificate &amp; People Management</small>
     </div>
   </div>
   <div class="header-account">
@@ -41,20 +41,44 @@
 
     <div id="loginSection">
       <h3 class="auth-section-title">Login</h3>
+
       <form id="loginForm">
         <div class="mb-3">
           <label class="form-label" for="loginEmail">Email</label>
-          <input id="loginEmail" type="email" class="form-control form-control-lg" required autocomplete="email">
+          <input
+            id="loginEmail"
+            type="email"
+            class="form-control form-control-lg"
+            required
+            autocomplete="email"
+            placeholder="Enter your email"
+          >
         </div>
+
         <div class="mb-3">
           <label class="form-label" for="loginPassword">Password</label>
-          <input id="loginPassword" type="password" class="form-control form-control-lg" required autocomplete="current-password">
+          <input
+            id="loginPassword"
+            type="password"
+            class="form-control form-control-lg"
+            required
+            autocomplete="current-password"
+            placeholder="Enter your password"
+          >
         </div>
-        <form id="loginForm">
+
+        <button
+          type="submit"
+          id="loginButton"
+          class="btn btn-primary btn-lg w-100"
+        >
+          <i class="bi bi-box-arrow-in-right"></i> Login
+        </button>
       </form>
     </div>
 
     <div id="authMessage" class="auth-message" role="status"></div>
+
     <div class="auth-security">
       <i class="bi bi-shield-lock-fill"></i>
       Your data is private to your account
@@ -86,6 +110,7 @@
           <i class="bi bi-arrow-up-right-circle-fill department-arrow"></i>
         </button>
       </div>
+
       <div class="col-md-6">
         <button class="department-card unida-card w-100" onclick="openDepartment('unida')">
           <span class="department-icon"><i class="bi bi-mortarboard-fill"></i></span>
@@ -100,24 +125,26 @@
   </section>
 
   <section id="departmentScreen" class="d-none">
+
     <div class="department-sticky-back">
-  <button class="btn btn-light back-btn" onclick="goHome()">
-    <i class="bi bi-arrow-left"></i> Home
-  </button>
-</div>
+      <button class="btn btn-light back-btn" onclick="goHome()">
+        <i class="bi bi-arrow-left"></i> Home
+      </button>
+    </div>
+
     <div class="page-heading">
       <div>
-        <button class="btn btn-light back-btn mb-3" onclick="goHome()">
-          <i class="bi bi-arrow-left"></i> Home
-        </button>
         <div class="d-flex align-items-center gap-3">
-          <div class="section-icon" id="sectionIcon"><i class="bi bi-patch-check-fill"></i></div>
+          <div class="section-icon" id="sectionIcon">
+            <i class="bi bi-patch-check-fill"></i>
+          </div>
           <div>
             <span class="eyebrow">CERTIFICATE WORKSPACE</span>
             <h2 id="departmentTitle">CPIA Certificate</h2>
           </div>
         </div>
       </div>
+
       <div class="heading-actions">
         <button class="btn btn-outline-primary btn-lg" onclick="openReferenceManager()">
           <i class="bi bi-bookmarks"></i> Reference Manager
@@ -126,33 +153,69 @@
     </div>
 
     <div class="row g-3 stats-row mb-4">
-      <div class="col-6 col-xl-3"><div class="stat-card stat-blue"><span>Total Lists</span><strong id="statLists">0</strong><i class="bi bi-collection"></i></div></div>
-      <div class="col-6 col-xl-3"><div class="stat-card stat-purple"><span>Total People</span><strong id="statPeople">0</strong><i class="bi bi-people"></i></div></div>
-      <div class="col-6 col-xl-3"><div class="stat-card stat-green"><span>Completed</span><strong id="statDone">0</strong><i class="bi bi-check-circle"></i></div></div>
-      <div class="col-6 col-xl-3"><div class="stat-card stat-orange"><span>References</span><strong id="statRefs">0</strong><i class="bi bi-bookmark-star"></i></div></div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-blue">
+          <span>Total Lists</span><strong id="statLists">0</strong>
+          <i class="bi bi-collection"></i>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-purple">
+          <span>Total People</span><strong id="statPeople">0</strong>
+          <i class="bi bi-people"></i>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-green">
+          <span>Completed</span><strong id="statDone">0</strong>
+          <i class="bi bi-check-circle"></i>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-orange">
+          <span>References</span><strong id="statRefs">0</strong>
+          <i class="bi bi-bookmark-star"></i>
+        </div>
+      </div>
     </div>
 
     <div class="row g-4">
       <div class="col-xl-4">
         <div class="panel create-panel">
           <div class="panel-heading">
-            <div><span class="eyebrow">CREATE WORKSPACE</span><h4>Create New List</h4></div>
+            <div>
+              <span class="eyebrow">CREATE WORKSPACE</span>
+              <h4>Create New List</h4>
+            </div>
             <i class="bi bi-folder-plus panel-icon"></i>
           </div>
+
           <div class="input-group input-group-lg">
             <input id="newListName" class="form-control" placeholder="Enter list name">
-            <button class="btn btn-primary" onclick="createList()"><i class="bi bi-plus-lg"></i> Create</button>
+            <button class="btn btn-primary" onclick="createList()">
+              <i class="bi bi-plus-lg"></i> Create
+            </button>
           </div>
         </div>
       </div>
+
       <div class="col-xl-8">
         <div class="panel search-panel">
           <div class="panel-heading">
-            <div><span class="eyebrow">QUICK FIND</span><h4>Search All Lists</h4></div>
+            <div>
+              <span class="eyebrow">QUICK FIND</span>
+              <h4>Search All Lists</h4>
+            </div>
           </div>
+
           <div class="search-wrap">
             <i class="bi bi-search"></i>
-            <input id="globalSearch" class="form-control form-control-lg" placeholder="Search surname, name, number or reference..." oninput="renderGlobalSearch()">
+            <input
+              id="globalSearch"
+              class="form-control form-control-lg"
+              placeholder="Search surname, name, number or reference..."
+              oninput="renderGlobalSearch()"
+            >
           </div>
           <div id="globalSearchResults" class="global-results"></div>
         </div>
@@ -174,10 +237,16 @@
     <div class="backup-bottom">
       <div class="backup-bottom-info">
         <i class="bi bi-shield-lock-fill"></i>
-        <div><strong>Data Backup & Restore</strong><small>Save your data or restore it from a backup file.</small></div>
+        <div>
+          <strong>Data Backup &amp; Restore</strong>
+          <small>Save your data or restore it from a backup file.</small>
+        </div>
       </div>
+
       <div class="backup-actions">
-        <button class="btn btn-outline-secondary btn-lg" onclick="downloadBackup()"><i class="bi bi-download"></i> Backup</button>
+        <button class="btn btn-outline-secondary btn-lg" onclick="downloadBackup()">
+          <i class="bi bi-download"></i> Backup
+        </button>
         <label class="btn btn-outline-secondary btn-lg mb-0">
           <i class="bi bi-upload"></i> Restore
           <input type="file" accept="application/json" hidden onchange="restoreBackup(event)">
@@ -188,13 +257,15 @@
 
   <section id="listPage" class="d-none">
 
-    <!-- Sticky controls: Back left, List Edit right -->
     <div class="list-sticky-bar">
       <button class="btn btn-light back-btn" onclick="backToLists()">
         <i class="bi bi-arrow-left"></i> Back to My Lists
       </button>
+
       <div class="edit-controls">
-        <span class="edit-status" id="editStatus"><i class="bi bi-eye"></i> Only List</span>
+        <span class="edit-status" id="editStatus">
+          <i class="bi bi-eye"></i> Only List
+        </span>
         <button class="btn btn-warning" id="listEditButton" onclick="requestListEdit()">
           <i class="bi bi-pencil-square"></i> List Edit
         </button>
@@ -206,7 +277,12 @@
         <span class="eyebrow">INDIVIDUAL LIST PAGE</span>
         <div class="list-title-line">
           <h2 id="selectedListTitle">List Name</h2>
-          <button type="button" class="btn btn-sm btn-outline-primary" onclick="requestRenameList()" title="Rename this list">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary"
+            onclick="requestRenameList()"
+            title="Rename this list"
+          >
             <i class="bi bi-pencil"></i> Rename
           </button>
         </div>
@@ -215,10 +291,30 @@
     </div>
 
     <div class="row g-3 mb-4">
-      <div class="col-6 col-xl-3"><div class="stat-card stat-blue"><span>People in List</span><strong id="listPeopleCount">0</strong><i class="bi bi-people"></i></div></div>
-      <div class="col-6 col-xl-3"><div class="stat-card stat-green"><span>Completed</span><strong id="listDoneCount">0</strong><i class="bi bi-check-circle"></i></div></div>
-      <div class="col-6 col-xl-3"><div class="stat-card stat-orange"><span>Pending</span><strong id="listPendingCount">0</strong><i class="bi bi-clock"></i></div></div>
-      <div class="col-6 col-xl-3"><div class="stat-card stat-purple"><span>References Used</span><strong id="listReferenceCount">0</strong><i class="bi bi-bookmark-star"></i></div></div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-blue">
+          <span>People in List</span><strong id="listPeopleCount">0</strong>
+          <i class="bi bi-people"></i>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-green">
+          <span>Completed</span><strong id="listDoneCount">0</strong>
+          <i class="bi bi-check-circle"></i>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-orange">
+          <span>Pending</span><strong id="listPendingCount">0</strong>
+          <i class="bi bi-clock"></i>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="stat-card stat-purple">
+          <span>References Used</span><strong id="listReferenceCount">0</strong>
+          <i class="bi bi-bookmark-star"></i>
+        </div>
+      </div>
     </div>
 
     <div class="panel">
@@ -227,66 +323,113 @@
           <span class="eyebrow">NEW RECORD</span>
           <h4><i class="bi bi-person-plus-fill"></i> Add New Person</h4>
         </div>
+
         <form id="personForm" onsubmit="confirmAddPerson(event)">
           <div class="row g-3">
-            <div class="col-md-6 col-xl-4"><label class="form-label">Cognome *</label><input class="form-control form-control-lg" name="cognome" required autocomplete="family-name"></div>
-            <div class="col-md-6 col-xl-4"><label class="form-label">Nome *</label><input class="form-control form-control-lg" name="nome" required autocomplete="given-name"></div>
-            <div class="col-md-6 col-xl-4"><label class="form-label">Luogo di nascita *</label><input class="form-control form-control-lg" name="luogo" required></div>
-            <div class="col-md-6 col-xl-4"><label class="form-label">Data di nascita *</label><input class="form-control form-control-lg" type="date" name="data" required></div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Cognome *</label>
+              <input class="form-control form-control-lg" name="cognome" required autocomplete="family-name">
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Nome *</label>
+              <input class="form-control form-control-lg" name="nome" required autocomplete="given-name">
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Luogo di nascita *</label>
+              <input class="form-control form-control-lg" name="luogo" required>
+            </div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Data di nascita *</label>
+              <input class="form-control form-control-lg" type="date" name="data" required>
+            </div>
             <div class="col-md-6 col-xl-4">
               <label class="form-label">Sesso *</label>
               <select class="form-select form-select-lg" name="sesso" required>
-                <option value="">Select</option><option>Maschio</option><option>Femmina</option>
+                <option value="">Select</option>
+                <option>Maschio</option>
+                <option>Femmina</option>
               </select>
             </div>
-            <div class="col-md-6 col-xl-4"><label class="form-label">Number *</label><input class="form-control form-control-lg" name="number" required placeholder="Enter number"></div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Number *</label>
+              <input class="form-control form-control-lg" name="number" required placeholder="Enter number">
+            </div>
             <div class="col-md-6 col-xl-4">
               <label class="form-label">Reference</label>
-              <select class="form-select form-select-lg" name="reference" id="personReference"><option value="">No Reference</option></select>
+              <select class="form-select form-select-lg" name="reference" id="personReference">
+                <option value="">No Reference</option>
+              </select>
               <small class="text-secondary">Reference is optional.</small>
             </div>
           </div>
+
           <div class="form-actions">
             <button type="reset" class="btn btn-light btn-lg">Clear</button>
-            <button type="submit" class="btn btn-success btn-lg px-4"><i class="bi bi-check2-circle"></i> Review & Save</button>
+            <button type="submit" class="btn btn-success btn-lg px-4">
+              <i class="bi bi-check2-circle"></i> Review &amp; Save
+            </button>
           </div>
         </form>
       </div>
 
       <div class="toolbar">
         <div class="filter-buttons" id="filterButtons">
-          <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
-          <button class="filter-btn" onclick="setFilter('pending',this)">Pending</button>
-          <button class="filter-btn" onclick="setFilter('done',this)">Complete</button>
+          <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">All</button>
+          <button class="filter-btn" data-filter="joma" onclick="setFilter('joma',this)">Joma</button>
+          <button class="filter-btn" data-filter="pending" onclick="setFilter('pending',this)">Pending</button>
+          <button class="filter-btn" data-filter="done" onclick="setFilter('done',this)">Complete</button>
         </div>
-        <button class="btn btn-outline-primary btn-lg" onclick="exportCSV()"><i class="bi bi-file-earmark-spreadsheet"></i> Export CSV</button>
+
+        <button class="btn btn-outline-primary btn-lg" onclick="exportCSV()">
+          <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+        </button>
       </div>
 
       <div class="certificate-search">
         <div class="search-wrap">
           <i class="bi bi-search"></i>
-          <input id="personSearch" class="form-control form-control-lg" placeholder="Search surname, name, number..." oninput="renderPeople()">
+          <input
+            id="personSearch"
+            class="form-control form-control-lg"
+            placeholder="Search surname, name, number..."
+            oninput="renderPeople()"
+          >
         </div>
       </div>
 
       <div class="table-heading">
-        <div><h4>Certificate List</h4><small id="peopleCountLabel">0 people</small></div>
+        <div>
+          <h4>Certificate List</h4>
+          <small id="peopleCountLabel">0 people</small>
+        </div>
       </div>
 
       <div class="table-responsive data-table-wrap">
         <table class="table align-middle data-table">
           <thead>
             <tr>
-              <th>#</th><th>Cognome</th><th>Nome</th><th>Luogo di nascita</th>
-              <th>Data di nascita</th><th>Sesso</th><th>Number</th><th>Reference</th><th>S</th>
+              <th>#</th>
+              <th>Cognome</th>
+              <th>Nome</th>
+              <th>Luogo di nascita</th>
+              <th>Data di nascita</th>
+              <th>Sesso</th>
+              <th>Number</th>
+              <th>Reference</th>
+              <th>S</th>
               <th id="actionHeading" class="d-none">ACTIONS</th>
             </tr>
           </thead>
-          <tbody id="peopleTableBody"><tr><td colspan="9" class="empty-cell">No records.</td></tr></tbody>
+          <tbody id="peopleTableBody">
+            <tr><td colspan="9" class="empty-cell">No records.</td></tr>
+          </tbody>
         </table>
       </div>
+
       <div id="emptyListMessage" class="empty-state d-none">
-        <i class="bi bi-person-lines-fill"></i><h5>No people found</h5><p>Add a person or change your search.</p>
+        <i class="bi bi-person-lines-fill"></i>
+        <h5>No people found</h5>
+        <p>Add a person or change your search.</p>
       </div>
     </div>
   </section>
@@ -306,8 +449,12 @@
         <pre id="confirmDetails" class="confirm-details"></pre>
       </div>
       <div class="modal-footer confirm-footer">
-        <button type="button" class="btn btn-outline-secondary confirm-choice" id="confirmNo"><i class="bi bi-x-circle"></i> NO</button>
-        <button type="button" class="btn btn-primary confirm-choice" id="confirmYes"><i class="bi bi-check-circle"></i> OK</button>
+        <button type="button" class="btn btn-outline-secondary confirm-choice" id="confirmNo">
+          <i class="bi bi-x-circle"></i> NO
+        </button>
+        <button type="button" class="btn btn-primary confirm-choice" id="confirmYes">
+          <i class="bi bi-check-circle"></i> OK
+        </button>
       </div>
     </div>
   </div>
@@ -322,7 +469,9 @@
         <button class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <form id="editPersonForm"><div class="row g-3" id="editPersonFields"></div></form>
+        <form id="editPersonForm">
+          <div class="row g-3" id="editPersonFields"></div>
+        </form>
       </div>
       <div class="modal-footer">
         <button class="btn btn-light btn-lg" data-bs-dismiss="modal">Cancel</button>
@@ -345,15 +494,22 @@
       </div>
       <div class="modal-body">
         <p class="text-secondary">Select a reference to see the people and lists using it.</p>
+
         <div class="input-group input-group-lg mb-3">
           <input id="newReferenceName" class="form-control" placeholder="Enter reference name">
-          <button class="btn btn-primary" onclick="addReference()"><i class="bi bi-plus-lg"></i> Add Reference</button>
+          <button class="btn btn-primary" onclick="addReference()">
+            <i class="bi bi-plus-lg"></i> Add Reference
+          </button>
         </div>
 
-        <!-- NEW: REFERENCE SEARCH -->
         <div class="search-wrap reference-search-wrap mb-3">
           <i class="bi bi-search"></i>
-          <input id="referenceSearch" class="form-control form-control-lg" placeholder="Search reference names..." oninput="renderReferenceList()">
+          <input
+            id="referenceSearch"
+            class="form-control form-control-lg"
+            placeholder="Search reference names..."
+            oninput="renderReferenceList()"
+          >
         </div>
 
         <div id="referenceList" class="reference-list"></div>
