@@ -16,40 +16,31 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const departmentData = () => currentDepartment ? database[currentDepartment] : null;
 const currentList = () => departmentData()?.lists.find(l => l.id === selectedListId);
 
-/* STATUS HELPERS */
-
 const STATUS_ORDER = ["joma", "pending", "done"];
 
 function normalizeStatus(status) {
   const value = String(status || "").toLowerCase();
-
   if (value === "joma") return "joma";
   if (value === "done" || value === "complete" || value === "completed") return "done";
-
   return "pending";
 }
 
 function nextStatus(status) {
-  const current = normalizeStatus(status);
-  const index = STATUS_ORDER.indexOf(current);
+  const index = STATUS_ORDER.indexOf(normalizeStatus(status));
   return STATUS_ORDER[(index + 1) % STATUS_ORDER.length];
 }
 
 function statusLabel(status) {
   const value = normalizeStatus(status);
-
   if (value === "joma") return "Joma";
   if (value === "done") return "Complete";
-
   return "Pending";
 }
 
 function statusClass(status) {
   const value = normalizeStatus(status);
-
   if (value === "joma") return "status-joma";
   if (value === "done") return "status-done";
-
   return "status-pending";
 }
 
@@ -62,7 +53,7 @@ function normalizeData(data) {
   };
 
   ["cpia", "unida"].forEach(type => {
-    const source = data[type] || {};
+    const source = data?.[type] || {};
 
     result[type].lists = (source.lists || []).map(list => ({
       ...list,
@@ -84,7 +75,6 @@ function normalizeData(data) {
     }));
 
     const refs = Array.isArray(source.references) ? source.references : [];
-
     result[type].references = refs.map(r =>
       typeof r === "string"
         ? { id: uid(), name: r.trim() }
@@ -114,7 +104,6 @@ function loadDatabase() {
   for (const key of oldKeys) {
     try {
       const old = JSON.parse(localStorage.getItem(key));
-
       if (old?.cpia?.lists && old?.unida?.lists) {
         const migrated = normalizeData(old);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
@@ -131,7 +120,6 @@ function loadDatabase() {
 function saveDatabase() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
-
     if (typeof window.cloudSaveHandler === "function") {
       window.cloudSaveHandler(database);
     }
@@ -145,18 +133,12 @@ function saveDatabase() {
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
 
 function safeFileName(name) {
-  return String(name || "certificate")
-    .replace(/[\\/:*?"<>|]/g, "_")
-    .trim();
+  return String(name || "certificate").replace(/[\\/:*?"<>|]/g, "_").trim();
 }
 
 function formatDate(value) {
@@ -171,8 +153,6 @@ function formatDate(value) {
 function normalizeReferenceName(value) {
   return String(value || "").trim().toLowerCase();
 }
-
-/* CONSISTENT NAME DISPLAY */
 
 function fullPersonName(person) {
   return `${person.cognome || ""} ${person.nome || ""}`.trim();
@@ -214,10 +194,8 @@ function goHome() {
 function backToLists() {
   selectedListId = null;
   editMode = false;
-
   $("listPage").classList.add("d-none");
   $("departmentScreen").classList.remove("d-none");
-
   renderDepartment();
 }
 
@@ -248,9 +226,7 @@ function createList() {
     return;
   }
 
-  if (departmentData().lists.some(
-    l => l.name.toLowerCase() === name.toLowerCase()
-  )) {
+  if (departmentData().lists.some(l => l.name.toLowerCase() === name.toLowerCase())) {
     alert("A list with this name already exists.");
     return;
   }
@@ -264,7 +240,6 @@ function createList() {
 
   departmentData().lists.unshift(list);
   saveDatabase();
-
   $("newListName").value = "";
   renderDepartment();
   openList(list.id);
@@ -296,13 +271,7 @@ function renderLists() {
         </button>
       </div>
     `).join("")
-    : `
-      <div class="empty-lists">
-        <i class="bi bi-folder-plus"></i>
-        <h5 class="mt-2">No lists created yet</h5>
-        <p>Create your first list above.</p>
-      </div>
-    `;
+    : `<div class="empty-lists"><i class="bi bi-folder-plus"></i><h5 class="mt-2">No lists created yet</h5><p>Create your first list above.</p></div>`;
 }
 
 /* DELETE LIST */
@@ -361,7 +330,6 @@ function openList(id) {
 
   $("departmentScreen").classList.add("d-none");
   $("listPage").classList.remove("d-none");
-
   renderListPage();
 }
 
@@ -370,7 +338,6 @@ function renderListPage() {
   if (!list) return;
 
   const people = list.people;
-
   $("selectedListTitle").textContent = list.name;
   $("selectedListInfo").textContent =
     `${people.length} people · Created ${new Date(list.createdAt).toLocaleDateString("it-IT")}`;
@@ -398,6 +365,47 @@ function renderListPage() {
 
   populateReferenceSelect();
   renderPeople();
+}
+
+/* RENAME LIST */
+
+function requestRenameList() {
+  const list = currentList();
+  if (!list) return;
+
+  const newName = prompt("Enter the new list name:", list.name);
+  if (newName === null) return;
+
+  const trimmedName = newName.trim();
+
+  if (!trimmedName) {
+    alert("List name cannot be empty.");
+    return;
+  }
+
+  const duplicate = departmentData().lists.some(item =>
+    item.id !== list.id &&
+    item.name.trim().toLowerCase() === trimmedName.toLowerCase()
+  );
+
+  if (duplicate) {
+    alert("A list with this name already exists.");
+    return;
+  }
+
+  if (trimmedName === list.name) return;
+
+  askConfirm(
+    "Rename List?",
+    `Change "${list.name}" to "${trimmedName}"?`,
+    "Only the list name will change. All people and records inside this list will remain unchanged.",
+    () => {
+      list.name = trimmedName;
+      saveDatabase();
+      renderListPage();
+      renderDepartment();
+    }
+  );
 }
 
 /* EDIT MODE */
@@ -431,11 +439,7 @@ function requestListEdit() {
 
 function setFilter(filter, button) {
   currentFilter = filter;
-
-  document.querySelectorAll(".filter-btn").forEach(b => {
-    b.classList.remove("active");
-  });
-
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
   button.classList.add("active");
   renderPeople();
 }
@@ -488,31 +492,17 @@ function renderPeople() {
         <td>${shortGender(p.sesso)}</td>
         <td title="${escapeHTML(p.number)}">${escapeHTML(p.number)}</td>
         <td title="${escapeHTML(p.reference || "No Reference")}">${escapeHTML(p.reference || "No Reference")}</td>
-        <td>
-          <span class="status-dot ${cssClass}"
-            title="${label}"
-            aria-label="${label}"></span>
-        </td>
+        <td><span class="status-dot ${cssClass}" title="${label}" aria-label="${label}"></span></td>
         ${editMode ? `
           <td>
             <div class="action-group">
-              <button class="action-btn action-done" title="Change Status"
-                onclick="requestStatus('${escapeHTML(p.id)}')">
-                <i class="bi bi-arrow-repeat"></i>
-              </button>
-              <button class="action-btn action-edit" title="Edit"
-                onclick="requestEditPerson('${escapeHTML(p.id)}')">
-                <i class="bi bi-pencil"></i>
-              </button>
-              <button class="action-btn action-delete" title="Delete"
-                onclick="requestDeletePerson('${escapeHTML(p.id)}')">
-                <i class="bi bi-trash"></i>
-              </button>
+              <button class="action-btn action-done" title="Change Status" onclick="requestStatus('${escapeHTML(p.id)}')"><i class="bi bi-arrow-repeat"></i></button>
+              <button class="action-btn action-edit" title="Edit" onclick="requestEditPerson('${escapeHTML(p.id)}')"><i class="bi bi-pencil"></i></button>
+              <button class="action-btn action-delete" title="Delete" onclick="requestDeletePerson('${escapeHTML(p.id)}')"><i class="bi bi-trash"></i></button>
             </div>
           </td>
         ` : ""}
-      </tr>
-    `;
+      </tr>`;
     }).join("")
     : `<tr><td colspan="${editMode ? 10 : 9}" class="empty-cell">No matching people found.</td></tr>`;
 }
@@ -584,9 +574,9 @@ function populateReferenceSelect(selected = "") {
 
   select.innerHTML =
     '<option value="">No Reference</option>' +
-    departmentData().references.map(r => `
-      <option value="${escapeHTML(r.name)}">${escapeHTML(r.name)}</option>
-    `).join("");
+    departmentData().references.map(r =>
+      `<option value="${escapeHTML(r.name)}">${escapeHTML(r.name)}</option>`
+    ).join("");
 
   select.value = selected || "";
 }
@@ -632,7 +622,7 @@ function confirmAddPerson(event) {
   );
 }
 
-/* CHANGE STATUS: JOMA -> PENDING -> COMPLETE -> JOMA */
+/* CHANGE STATUS */
 
 function requestStatus(id) {
   const person = currentList().people.find(p => p.id === id);
@@ -694,9 +684,9 @@ function requestEditPerson(id) {
     () => {
       editingPersonId = id;
 
-      const referenceOptions = departmentData().references.map(r => `
-        <option value="${escapeHTML(r.name)}">${escapeHTML(r.name)}</option>
-      `).join("");
+      const referenceOptions = departmentData().references.map(r =>
+        `<option value="${escapeHTML(r.name)}">${escapeHTML(r.name)}</option>`
+      ).join("");
 
       const oldReference = person.reference || "";
       const referenceExists = departmentData().references.some(r =>
@@ -728,11 +718,7 @@ function requestEditPerson(id) {
           control = `<input class="form-control form-control-lg" type="${type}" name="${key}" required>`;
         }
 
-        return `
-          <div class="col-md-6">
-            <label class="form-label">${label}${key === "reference" ? "" : " *"}</label>
-            ${control}
-          </div>`;
+        return `<div class="col-md-6"><label class="form-label">${label}${key === "reference" ? "" : " *"}</label>${control}</div>`;
       }).join("");
 
       editFields.forEach(([key]) => {
@@ -771,7 +757,6 @@ function confirmSaveEdit() {
       Object.assign(person, data);
       saveDatabase();
       editingPersonId = null;
-
       bootstrap.Modal.getOrCreateInstance($("editPersonModal")).hide();
       renderListPage();
       renderDepartment();
@@ -784,6 +769,7 @@ function confirmSaveEdit() {
 /* REFERENCE MANAGER */
 
 function openReferenceManager() {
+  $("referenceSearch").value = "";
   renderReferenceList();
   bootstrap.Modal.getOrCreateInstance($("referenceModal")).show();
 }
@@ -808,7 +794,6 @@ function addReference() {
 
   refs.push({ id: uid(), name });
   input.value = "";
-
   saveDatabase();
   renderReferenceList();
   renderDepartment();
@@ -855,13 +840,19 @@ function getReferenceUsage(referenceName) {
   return result;
 }
 
-/* RENDER REFERENCE DIRECTORY */
+/* RENDER REFERENCE DIRECTORY WITH SEARCH */
 
 function renderReferenceList() {
   const refs = departmentData().references;
+  const searchInput = $("referenceSearch");
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
 
-  $("referenceList").innerHTML = refs.length
-    ? refs.map(r => {
+  const filteredRefs = refs.filter(r =>
+    r.name.toLowerCase().includes(query)
+  );
+
+  $("referenceList").innerHTML = filteredRefs.length
+    ? filteredRefs.map(r => {
       const people = getReferencePeople(r.name);
       const usage = getReferenceUsage(r.name);
 
@@ -884,7 +875,9 @@ function renderReferenceList() {
           </div>
         </div>`;
     }).join("")
-    : '<p class="text-secondary text-center py-4">No references created yet.</p>';
+    : `<p class="text-secondary text-center py-4">${
+        query ? "No matching references found." : "No references created yet."
+      }</p>`;
 }
 
 /* REFERENCE DETAILS */
@@ -998,7 +991,6 @@ function deleteReference(id) {
 
       saveDatabase();
       renderDepartment();
-
       if (selectedListId) renderListPage();
       reopenManager();
     },
@@ -1077,8 +1069,7 @@ function exportCSV() {
     ...list.people.map((p, index) => [
       index + 1, p.cognome, p.nome, p.luogo,
       formatDate(p.data), shortGender(p.sesso), p.number,
-      p.reference || "No Reference",
-      statusLabel(p.status)
+      p.reference || "No Reference", statusLabel(p.status)
     ])
   ];
 
@@ -1138,7 +1129,6 @@ function restoreBackup(event) {
 
           $("listPage").classList.add("d-none");
           $("departmentScreen").classList.remove("d-none");
-
           renderDepartment();
         }
       );
@@ -1170,9 +1160,7 @@ window.getAppDatabase = function () {
 
 window.replaceAppDatabase = function (data) {
   database = normalizeData(data);
-
   localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
-
   renderDepartment();
 
   if (selectedListId) {
