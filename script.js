@@ -169,6 +169,8 @@ function openDepartment(type) {
   $("homeScreen").classList.add("d-none");
   $("listPage").classList.add("d-none");
   $("departmentScreen").classList.remove("d-none");
+  $("departmentScreen").classList.add("department-active");
+window.scrollTo({ top: 0, behavior: "instant" });
 
   $("departmentTitle").textContent =
     type === "cpia" ? "CPIA Certificate" : "UNIDA Certificate";
