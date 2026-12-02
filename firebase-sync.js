@@ -160,7 +160,7 @@ registerForm.addEventListener("submit", async event => {
     showMessage(friendlyError(error));
   } finally {
     registerButton.disabled = false;
-    registerButton.textConten = "Create account";
+    registerButton.textContent = "Create account";
   }
 });
 
