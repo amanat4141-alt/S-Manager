@@ -2203,3 +2203,30 @@ textarea:focus-visible {
   }
 }
 
+
+
+
+
+/* JOMA STATUS RED */
+.status-joma {
+  background: #e53935 !important;
+  box-shadow: 0 0 0 3px rgba(229, 57, 53, .15) !important;
+}
+
+/* CPIA / UNIDA STICKY BACK BUTTON */
+#departmentScreen .page-heading {
+  position: sticky;
+  top: 76px;
+  z-index: 95;
+  padding: 12px 0;
+  background: rgba(243, 245, 255, .97);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@media (max-width: 767.98px) {
+  #departmentScreen .page-heading {
+    top: 62px;
+    padding: 10px 0;
+  }
+}
