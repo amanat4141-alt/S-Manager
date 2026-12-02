@@ -16,6 +16,43 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const departmentData = () => currentDepartment ? database[currentDepartment] : null;
 const currentList = () => departmentData()?.lists.find(l => l.id === selectedListId);
 
+/* STATUS HELPERS */
+
+const STATUS_ORDER = ["joma", "pending", "done"];
+
+function normalizeStatus(status) {
+  const value = String(status || "").toLowerCase();
+
+  if (value === "joma") return "joma";
+  if (value === "done" || value === "complete" || value === "completed") return "done";
+
+  return "pending";
+}
+
+function nextStatus(status) {
+  const current = normalizeStatus(status);
+  const index = STATUS_ORDER.indexOf(current);
+  return STATUS_ORDER[(index + 1) % STATUS_ORDER.length];
+}
+
+function statusLabel(status) {
+  const value = normalizeStatus(status);
+
+  if (value === "joma") return "Joma";
+  if (value === "done") return "Complete";
+
+  return "Pending";
+}
+
+function statusClass(status) {
+  const value = normalizeStatus(status);
+
+  if (value === "joma") return "status-joma";
+  if (value === "done") return "status-done";
+
+  return "status-pending";
+}
+
 /* DATA NORMALIZATION */
 
 function normalizeData(data) {
@@ -42,7 +79,7 @@ function normalizeData(data) {
         sesso: p.sesso || "",
         number: p.number || "",
         reference: p.reference || "",
-        status: p.status || "pending"
+        status: normalizeStatus(p.status)
       }))
     }));
 
@@ -199,7 +236,7 @@ function renderStats() {
 
   $("statLists").textContent = d.lists.length;
   $("statPeople").textContent = people.length;
-  $("statDone").textContent = people.filter(p => p.status === "done").length;
+  $("statDone").textContent = people.filter(p => normalizeStatus(p.status) === "done").length;
   $("statRefs").textContent = d.references.length;
 }
 
@@ -248,7 +285,7 @@ function renderLists() {
           <span class="list-card-icon"><i class="bi bi-folder2-open"></i></span>
           <span class="list-card-text">
             <strong>${escapeHTML(list.name)}</strong>
-            <small>${list.people.length} people · ${list.people.filter(p => p.status === "done").length} completed</small>
+            <small>${list.people.length} people · ${list.people.filter(p => normalizeStatus(p.status) === "done").length} completed</small>
           </span>
           <i class="bi bi-chevron-right"></i>
         </button>
@@ -319,7 +356,7 @@ function openList(id) {
   $("personSearch").value = "";
 
   document.querySelectorAll(".filter-btn").forEach(b => {
-    b.classList.toggle("active", b.textContent.trim() === "All");
+    b.classList.toggle("active", b.dataset.filter === "all" || b.textContent.trim() === "All");
   });
 
   $("departmentScreen").classList.add("d-none");
@@ -339,8 +376,8 @@ function renderListPage() {
     `${people.length} people · Created ${new Date(list.createdAt).toLocaleDateString("it-IT")}`;
 
   $("listPeopleCount").textContent = people.length;
-  $("listDoneCount").textContent = people.filter(p => p.status === "done").length;
-  $("listPendingCount").textContent = people.filter(p => p.status !== "done").length;
+  $("listDoneCount").textContent = people.filter(p => normalizeStatus(p.status) === "done").length;
+  $("listPendingCount").textContent = people.filter(p => normalizeStatus(p.status) === "pending").length;
 
   $("listReferenceCount").textContent = new Set(
     people.map(p => normalizeReferenceName(p.reference)).filter(Boolean)
@@ -394,7 +431,11 @@ function requestListEdit() {
 
 function setFilter(filter, button) {
   currentFilter = filter;
-  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+
+  document.querySelectorAll(".filter-btn").forEach(b => {
+    b.classList.remove("active");
+  });
+
   button.classList.add("active");
   renderPeople();
 }
@@ -417,20 +458,27 @@ function renderPeople() {
   let people = list.people.filter(p => {
     const text = [
       p.cognome, p.nome, p.luogo, p.data, formatDate(p.data),
-      p.sesso, p.number, p.reference || "No Reference"
+      p.sesso, p.number, p.reference || "No Reference",
+      statusLabel(p.status)
     ].join(" ").toLowerCase();
 
     return text.includes(query);
   });
 
-  if (currentFilter === "done") people = people.filter(p => p.status === "done");
-  if (currentFilter === "pending") people = people.filter(p => p.status !== "done");
+  if (currentFilter !== "all") {
+    people = people.filter(p => normalizeStatus(p.status) === currentFilter);
+  }
 
   $("peopleCountLabel").textContent = `${people.length} people`;
   $("emptyListMessage").classList.toggle("d-none", people.length !== 0);
 
   $("peopleTableBody").innerHTML = people.length
-    ? people.map((p, i) => `
+    ? people.map((p, i) => {
+      const status = normalizeStatus(p.status);
+      const label = statusLabel(status);
+      const cssClass = statusClass(status);
+
+      return `
       <tr>
         <td>${i + 1}</td>
         <td title="${escapeHTML(p.cognome)}">${escapeHTML(p.cognome)}</td>
@@ -440,15 +488,17 @@ function renderPeople() {
         <td>${shortGender(p.sesso)}</td>
         <td title="${escapeHTML(p.number)}">${escapeHTML(p.number)}</td>
         <td title="${escapeHTML(p.reference || "No Reference")}">${escapeHTML(p.reference || "No Reference")}</td>
-        <td><span class="status-dot ${p.status === "done" ? "status-done" : "status-pending"}"
-          title="${p.status === "done" ? "Complete" : "Pending"}"
-          aria-label="${p.status === "done" ? "Complete" : "Pending"}"></span></td>
+        <td>
+          <span class="status-dot ${cssClass}"
+            title="${label}"
+            aria-label="${label}"></span>
+        </td>
         ${editMode ? `
           <td>
             <div class="action-group">
-              <button class="action-btn action-done" title="Complete / Undo"
+              <button class="action-btn action-done" title="Change Status"
                 onclick="requestStatus('${escapeHTML(p.id)}')">
-                <i class="bi ${p.status === "done" ? "bi-arrow-counterclockwise" : "bi-check-lg"}"></i>
+                <i class="bi bi-arrow-repeat"></i>
               </button>
               <button class="action-btn action-edit" title="Edit"
                 onclick="requestEditPerson('${escapeHTML(p.id)}')">
@@ -462,7 +512,8 @@ function renderPeople() {
           </td>
         ` : ""}
       </tr>
-    `).join("")
+    `;
+    }).join("")
     : `<tr><td colspan="${editMode ? 10 : 9}" class="empty-cell">No matching people found.</td></tr>`;
 }
 
@@ -557,7 +608,8 @@ function confirmAddPerson(event) {
     `Data di nascita: ${formatDate(data.data)}`,
     `Sesso: ${data.sesso}`,
     `Number: ${data.number}`,
-    `Reference: ${data.reference || "No Reference"}`
+    `Reference: ${data.reference || "No Reference"}`,
+    "Status: Pending"
   ].join("\n");
 
   askConfirm(
@@ -580,20 +632,21 @@ function confirmAddPerson(event) {
   );
 }
 
-/* DONE / UNDO / DELETE PERSON */
+/* CHANGE STATUS: JOMA -> PENDING -> COMPLETE -> JOMA */
 
 function requestStatus(id) {
   const person = currentList().people.find(p => p.id === id);
   if (!person) return;
 
-  const done = person.status !== "done";
+  const oldStatus = normalizeStatus(person.status);
+  const newStatus = nextStatus(oldStatus);
 
   askConfirm(
-    done ? "Mark as DONE?" : "Undo Completion?",
-    done ? "Confirm that this certificate is completed." : "Move this record back to pending.",
+    `Change Status to ${statusLabel(newStatus)}?`,
+    `The status of this person will change from ${statusLabel(oldStatus)} to ${statusLabel(newStatus)}.`,
     `${fullPersonName(person)} · Number: ${person.number}`,
     () => {
-      person.status = done ? "done" : "pending";
+      person.status = newStatus;
       saveDatabase();
       renderListPage();
       renderDepartment();
@@ -866,7 +919,11 @@ function showReferenceLists(referenceId) {
             <div class="reference-person">
               <div>
                 <strong>${escapeHTML(fullPersonName(person))}</strong>
-                <small>Number: ${escapeHTML(person.number)} · ${escapeHTML(shortGender(person.sesso))} · ${person.status === "done" ? "DONE" : "PENDING"}</small>
+                <small>
+                  Number: ${escapeHTML(person.number)} ·
+                  ${escapeHTML(shortGender(person.sesso))} ·
+                  ${statusLabel(person.status)}
+                </small>
               </div>
               <button class="btn btn-outline-primary btn-sm" onclick="openListFromReference('${escapeHTML(item.listId)}')">View List</button>
             </div>
@@ -970,7 +1027,8 @@ function renderGlobalSearch() {
       const text = [
         person.cognome, person.nome, person.number,
         person.reference || "No Reference", person.luogo,
-        person.data, formatDate(person.data), person.sesso
+        person.data, formatDate(person.data), person.sesso,
+        statusLabel(person.status)
       ].join(" ").toLowerCase();
 
       if (text.includes(q)) matches.push({ list, person });
@@ -982,7 +1040,7 @@ function renderGlobalSearch() {
       <div class="global-result">
         <div>
           <strong>${escapeHTML(fullPersonName(x.person))}</strong>
-          <small>${escapeHTML(x.list.name)} · Number: ${escapeHTML(x.person.number)} · Reference: ${escapeHTML(x.person.reference || "No Reference")}</small>
+          <small>${escapeHTML(x.list.name)} · Number: ${escapeHTML(x.person.number)} · Reference: ${escapeHTML(x.person.reference || "No Reference")} · ${statusLabel(x.person.status)}</small>
         </div>
         <button class="btn btn-outline-primary btn-sm" onclick="openList('${escapeHTML(x.list.id)}')">Open List</button>
       </div>
@@ -1020,7 +1078,7 @@ function exportCSV() {
       index + 1, p.cognome, p.nome, p.luogo,
       formatDate(p.data), shortGender(p.sesso), p.number,
       p.reference || "No Reference",
-      p.status === "done" ? "Complete" : "Pending"
+      statusLabel(p.status)
     ])
   ];
 
