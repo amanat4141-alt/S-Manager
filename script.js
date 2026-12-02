@@ -170,7 +170,8 @@ function openDepartment(type) {
   $("listPage").classList.add("d-none");
   $("departmentScreen").classList.remove("d-none");
   $("departmentScreen").classList.add("department-active");
-window.scrollTo({ top: 0, behavior: "instant" });
+
+  window.scrollTo({ top: 0, behavior: "instant" });
 
   $("departmentTitle").textContent =
     type === "cpia" ? "CPIA Certificate" : "UNIDA Certificate";
@@ -326,7 +327,7 @@ function openList(id) {
   currentFilter = "all";
   $("personSearch").value = "";
 
-  document.querySelectorAll(".filter-btn").forEach(b => {
+  document.querySelectorAll("#filterButtons .filter-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.filter === "all" || b.textContent.trim() === "All");
   });
 
@@ -441,8 +442,11 @@ function requestListEdit() {
 
 function setFilter(filter, button) {
   currentFilter = filter;
-  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
-  button.classList.add("active");
+
+  document.querySelectorAll("#filterButtons .filter-btn").forEach(b => {
+    b.classList.toggle("active", b === button);
+  });
+
   renderPeople();
 }
 
@@ -601,7 +605,7 @@ function confirmAddPerson(event) {
     `Sesso: ${data.sesso}`,
     `Number: ${data.number}`,
     `Reference: ${data.reference || "No Reference"}`,
-    "Status: Pending"
+    "Status: Joma"
   ].join("\n");
 
   askConfirm(
@@ -612,7 +616,7 @@ function confirmAddPerson(event) {
       currentList().people.push({
         ...data,
         id: uid(),
-        status: "pending",
+        status: "joma",
         createdAt: new Date().toISOString()
       });
 
