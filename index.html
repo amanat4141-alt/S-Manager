@@ -12,880 +12,374 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
-  <!-- HEADER -->
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon">
-        <i class="bi bi-award-fill"></i>
-      </div>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon"><i class="bi bi-award-fill"></i></div>
+    <div>
+      <h1>Certificate Manager</h1>
+      <small>Certificate & People Management</small>
+    </div>
+  </div>
+  <div class="header-account">
+    <span id="accountEmail" class="account-email"></span>
+    <span id="syncStatus" class="live-label">Not connected</span>
+    <button id="logoutButton" class="btn btn-outline-danger btn-sm d-none">
+      <i class="bi bi-box-arrow-right"></i> Logout
+    </button>
+  </div>
+</header>
+
+<section id="authScreen" class="auth-container">
+  <div class="auth-card">
+    <div class="auth-heading">
+      <div class="auth-logo"><i class="bi bi-award-fill"></i></div>
+      <h2>Certificate Manager</h2>
+      <p>Sign in to sync your certificates across devices.</p>
+    </div>
+
+    <div id="loginSection">
+      <h3 class="auth-section-title">Login</h3>
+      <form id="loginForm">
+        <div class="mb-3">
+          <label class="form-label" for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" class="form-control form-control-lg" required autocomplete="email">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" class="form-control form-control-lg" required autocomplete="current-password">
+        </div>
+        <button id="loginButton" class="btn btn-primary btn-lg w-100" type="submit">Login</button>
+      </form>
+    </div>
+
+    <div id="authMessage" class="auth-message" role="status"></div>
+    <div class="auth-security">
+      <i class="bi bi-shield-lock-fill"></i>
+      Your data is private to your account
+    </div>
+  </div>
+</section>
+
+<div id="appWorkspace" class="d-none">
+<main class="container-fluid main-container">
+
+  <section id="homeScreen">
+    <div class="welcome-panel mb-4">
       <div>
-        <h1>Certificate Manager</h1>
-        <small>Certificate & People Management</small>
+        <span class="eyebrow">WELCOME BACK</span>
+        <h2>Manage Your Certificates</h2>
+        <p>Choose a certificate section to continue.</p>
       </div>
+      <div class="welcome-art"><i class="bi bi-folder2-open"></i></div>
     </div>
 
-    <div class="header-account">
-      <span id="accountEmail" class="account-email"></span>
-      <span id="syncStatus" class="live-label">Not connected</span>
-      <button id="logoutButton" class="btn btn-outline-danger btn-sm d-none">
-        <i class="bi bi-box-arrow-right"></i> Logout
-      </button>
-    </div>
-  </header>
-
-  <!-- AUTHENTICATION -->
-  <section id="authScreen" class="auth-container">
-    <div class="auth-card">
-
-      <div class="auth-heading">
-        <div class="auth-logo">
-          <i class="bi bi-award-fill"></i>
-        </div>
-        <h2>Certificate Manager</h2>
-        <p>Sign in to sync your certificates across devices.</p>
+    <div class="row g-4">
+      <div class="col-md-6">
+        <button class="department-card cpia-card w-100" onclick="openDepartment('cpia')">
+          <span class="department-icon"><i class="bi bi-patch-check-fill"></i></span>
+          <span class="department-text">
+            <strong>CPIA Certificate</strong>
+            <small>Manage CPIA lists and people</small>
+          </span>
+          <i class="bi bi-arrow-up-right-circle-fill department-arrow"></i>
+        </button>
       </div>
-
-      <!-- LOGIN -->
-      <div id="loginSection">
-        <h3 class="auth-section-title">Login</h3>
-
-        <form id="loginForm">
-          <div class="mb-3">
-            <label class="form-label" for="loginEmail">Email</label>
-            <input
-              id="loginEmail"
-              type="email"
-              class="form-control form-control-lg"
-              required
-              autocomplete="email"
-            >
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label" for="loginPassword">Password</label>
-            <input
-              id="loginPassword"
-              type="password"
-              class="form-control form-control-lg"
-              required
-              autocomplete="current-password"
-            >
-          </div>
-
-          <button
-            id="loginButton"
-            class="btn btn-primary btn-lg w-100"
-            type="submit"
-          >
-            Login
-          </button>
-        </form>
-
-
-
-
-
-        
- <div class="auth-switch">
-          Don't have an account?
-          <button id="showRegister" type="button">Create account</button>
-        </div>
+      <div class="col-md-6">
+        <button class="department-card unida-card w-100" onclick="openDepartment('unida')">
+          <span class="department-icon"><i class="bi bi-mortarboard-fill"></i></span>
+          <span class="department-text">
+            <strong>UNIDA Certificate</strong>
+            <small>Manage UNIDA lists and people</small>
+          </span>
+          <i class="bi bi-arrow-up-right-circle-fill department-arrow"></i>
+        </button>
       </div>
-       
-
-
-      
-
-
-
-      
-
-      <!-- REGISTER -->
-      <div id="registerSection" class="d-none">
-        <h3 class="auth-section-title">Create account</h3>
-
-        <form id="registerForm">
-          <div class="mb-3">
-            <label class="form-label" for="registerEmail">Email</label>
-            <input
-              id="registerEmail"
-              type="email"
-              class="form-control form-control-lg"
-              required
-              autocomplete="email"
-            >
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label" for="registerPassword">Password</label>
-            <input
-              id="registerPassword"
-              type="password"
-              class="form-control form-control-lg"
-              minlength="6"
-              required
-              autocomplete="new-password"
-            >
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label" for="confirmPassword">Confirm password</label>
-            <input
-              id="confirmPassword"
-              type="password"
-              class="form-control form-control-lg"
-              minlength="6"
-              required
-              autocomplete="new-password"
-            >
-          </div>
-
-          <button
-            id="registerButton"
-            class="btn btn-primary btn-lg w-100"
-            type="submit"
-          >
-            Create account
-          </button>
-        </form>
-
-        <div class="auth-switch">
-          Already have an account?
-          <button id="showLogin" type="button">Login</button>
-        </div>
-      </div>
-
-      <div id="authMessage" class="auth-message" role="status"></div>
-
-      <div class="auth-security">
-        <i class="bi bi-shield-lock-fill"></i>
-        Your data is private to your account
-      </div>
-
     </div>
   </section>
 
-  <!-- MAIN APPLICATION -->
-  <div id="appWorkspace" class="d-none">
-
-    <main class="container-fluid main-container">
-
-      <!-- HOME SCREEN -->
-      <section id="homeScreen">
-
-        <div class="welcome-panel mb-4">
+  <section id="departmentScreen" class="d-none">
+    <div class="page-heading">
+      <div>
+        <button class="btn btn-light back-btn mb-3" onclick="goHome()">
+          <i class="bi bi-arrow-left"></i> Home
+        </button>
+        <div class="d-flex align-items-center gap-3">
+          <div class="section-icon" id="sectionIcon"><i class="bi bi-patch-check-fill"></i></div>
           <div>
-            <span class="eyebrow">WELCOME BACK</span>
-            <h2>Manage Your Certificates</h2>
-            <p>Choose a certificate section to continue.</p>
-          </div>
-
-          <div class="welcome-art">
-            <i class="bi bi-folder2-open"></i>
+            <span class="eyebrow">CERTIFICATE WORKSPACE</span>
+            <h2 id="departmentTitle">CPIA Certificate</h2>
           </div>
         </div>
+      </div>
+      <div class="heading-actions">
+        <button class="btn btn-outline-primary btn-lg" onclick="openReferenceManager()">
+          <i class="bi bi-bookmarks"></i> Reference Manager
+        </button>
+      </div>
+    </div>
 
-        <div class="row g-4">
+    <div class="row g-3 stats-row mb-4">
+      <div class="col-6 col-xl-3"><div class="stat-card stat-blue"><span>Total Lists</span><strong id="statLists">0</strong><i class="bi bi-collection"></i></div></div>
+      <div class="col-6 col-xl-3"><div class="stat-card stat-purple"><span>Total People</span><strong id="statPeople">0</strong><i class="bi bi-people"></i></div></div>
+      <div class="col-6 col-xl-3"><div class="stat-card stat-green"><span>Completed</span><strong id="statDone">0</strong><i class="bi bi-check-circle"></i></div></div>
+      <div class="col-6 col-xl-3"><div class="stat-card stat-orange"><span>References</span><strong id="statRefs">0</strong><i class="bi bi-bookmark-star"></i></div></div>
+    </div>
 
-          <div class="col-md-6">
-            <button
-              class="department-card cpia-card w-100"
-              onclick="openDepartment('cpia')"
-            >
-              <span class="department-icon">
-                <i class="bi bi-patch-check-fill"></i>
-              </span>
-
-              <span class="department-text">
-                <strong>CPIA Certificate</strong>
-                <small>Manage CPIA lists and people</small>
-              </span>
-
-              <i class="bi bi-arrow-up-right-circle-fill department-arrow"></i>
-            </button>
-          </div>
-
-          <div class="col-md-6">
-            <button
-              class="department-card unida-card w-100"
-              onclick="openDepartment('unida')"
-            >
-              <span class="department-icon">
-                <i class="bi bi-mortarboard-fill"></i>
-              </span>
-
-              <span class="department-text">
-                <strong>UNIDA Certificate</strong>
-                <small>Manage UNIDA lists and people</small>
-              </span>
-
-              <i class="bi bi-arrow-up-right-circle-fill department-arrow"></i>
-            </button>
-          </div>
-
-        </div>
-      </section>
-
-      <!-- DEPARTMENT SCREEN -->
-      <section id="departmentScreen" class="d-none">
-
-        <div class="page-heading">
-
-          <div>
-            <button class="btn btn-light back-btn mb-3" onclick="goHome()">
-              <i class="bi bi-arrow-left"></i> Home
-            </button>
-
-            <div class="d-flex align-items-center gap-3">
-              <div class="section-icon" id="sectionIcon">
-                <i class="bi bi-patch-check-fill"></i>
-              </div>
-
-              <div>
-                <span class="eyebrow">CERTIFICATE WORKSPACE</span>
-                <h2 id="departmentTitle">CPIA Certificate</h2>
-              </div>
-            </div>
-          </div>
-
-          <div class="heading-actions">
-            <button
-              class="btn btn-outline-primary btn-lg"
-              onclick="openReferenceManager()"
-            >
-              <i class="bi bi-bookmarks"></i> Reference Manager
-            </button>
-          </div>
-
-        </div>
-
-        <!-- DEPARTMENT STATISTICS -->
-        <div class="row g-3 stats-row mb-4">
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-blue">
-              <span>Total Lists</span>
-              <strong id="statLists">0</strong>
-              <i class="bi bi-collection"></i>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-purple">
-              <span>Total People</span>
-              <strong id="statPeople">0</strong>
-              <i class="bi bi-people"></i>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-green">
-              <span>Completed</span>
-              <strong id="statDone">0</strong>
-              <i class="bi bi-check-circle"></i>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-orange">
-              <span>References</span>
-              <strong id="statRefs">0</strong>
-              <i class="bi bi-bookmark-star"></i>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- CREATE AND SEARCH -->
-        <div class="row g-4">
-
-          <div class="col-xl-4">
-            <div class="panel create-panel">
-
-              <div class="panel-heading">
-                <div>
-                  <span class="eyebrow">CREATE WORKSPACE</span>
-                  <h4>Create New List</h4>
-                </div>
-                <i class="bi bi-folder-plus panel-icon"></i>
-              </div>
-
-              <div class="input-group input-group-lg">
-                <input
-                  id="newListName"
-                  class="form-control"
-                  placeholder="Enter list name"
-                >
-
-                <button class="btn btn-primary" onclick="createList()">
-                  <i class="bi bi-plus-lg"></i> Create
-                </button>
-              </div>
-
-            </div>
-          </div>
-
-          <div class="col-xl-8">
-            <div class="panel search-panel">
-
-              <div class="panel-heading">
-                <div>
-                  <span class="eyebrow">QUICK FIND</span>
-                  <h4>Search All Lists</h4>
-                </div>
-              </div>
-
-              <div class="search-wrap">
-                <i class="bi bi-search"></i>
-                <input
-                  id="globalSearch"
-                  class="form-control form-control-lg"
-                  placeholder="Search surname, name, number or reference..."
-                  oninput="renderGlobalSearch()"
-                >
-              </div>
-
-              <div id="globalSearchResults" class="global-results"></div>
-
-            </div>
-          </div>
-
-        </div>
-
-        <!-- MY LISTS -->
-        <div class="panel my-lists-panel mt-4">
-
+    <div class="row g-4">
+      <div class="col-xl-4">
+        <div class="panel create-panel">
           <div class="panel-heading">
-            <div>
-              <span class="eyebrow">YOUR SAVED LISTS</span>
-              <h4>My Lists</h4>
-              <small class="text-secondary">
-                Open a list to view or edit its records.
-              </small>
-            </div>
-
-            <span class="count-pill" id="listCount">0 Lists</span>
+            <div><span class="eyebrow">CREATE WORKSPACE</span><h4>Create New List</h4></div>
+            <i class="bi bi-folder-plus panel-icon"></i>
           </div>
-
-          <div id="listsContainer" class="list-grid"></div>
-
+          <div class="input-group input-group-lg">
+            <input id="newListName" class="form-control" placeholder="Enter list name">
+            <button class="btn btn-primary" onclick="createList()"><i class="bi bi-plus-lg"></i> Create</button>
+          </div>
         </div>
-
-        <!-- BACKUP AND RESTORE -->
-        <div class="backup-bottom">
-
-          <div class="backup-bottom-info">
-            <i class="bi bi-shield-lock-fill"></i>
-
-            <div>
-              <strong>Data Backup & Restore</strong>
-              <small>Save your data or restore it from a backup file.</small>
-            </div>
+      </div>
+      <div class="col-xl-8">
+        <div class="panel search-panel">
+          <div class="panel-heading">
+            <div><span class="eyebrow">QUICK FIND</span><h4>Search All Lists</h4></div>
           </div>
-
-          <div class="backup-actions">
-
-            <button
-              class="btn btn-outline-secondary btn-lg"
-              onclick="downloadBackup()"
-            >
-              <i class="bi bi-download"></i> Backup
-            </button>
-
-            <label class="btn btn-outline-secondary btn-lg mb-0">
-              <i class="bi bi-upload"></i> Restore
-              <input
-                type="file"
-                accept="application/json"
-                hidden
-                onchange="restoreBackup(event)"
-              >
-            </label>
-
+          <div class="search-wrap">
+            <i class="bi bi-search"></i>
+            <input id="globalSearch" class="form-control form-control-lg" placeholder="Search surname, name, number or reference..." oninput="renderGlobalSearch()">
           </div>
-
-        </div>
-
-      </section>
-
-      <!-- INDIVIDUAL LIST PAGE -->
-      <section id="listPage" class="d-none">
-
-        <div class="page-heading">
-
-          <div>
-            <button
-              class="btn btn-light back-btn mb-3"
-              onclick="backToLists()"
-            >
-              <i class="bi bi-arrow-left"></i> Back to My Lists
-            </button>
-
-            <div>
-              <span class="eyebrow">INDIVIDUAL LIST PAGE</span>
-              <h2 id="selectedListTitle">List Name</h2>
-              <p id="selectedListInfo" class="text-secondary mb-0"></p>
-            </div>
-          </div>
-
-          <div class="edit-controls">
-            <span class="edit-status" id="editStatus">
-              <i class="bi bi-eye"></i> Only List
-            </span>
-
-            <button
-              class="btn btn-warning btn-lg"
-              id="listEditButton"
-              onclick="requestListEdit()"
-            >
-              <i class="bi bi-pencil-square"></i> List Edit
-            </button>
-          </div>
-
-        </div>
-
-        <!-- LIST STATISTICS -->
-        <div class="row g-3 mb-4">
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-blue">
-              <span>People in List</span>
-              <strong id="listPeopleCount">0</strong>
-              <i class="bi bi-people"></i>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-green">
-              <span>Completed</span>
-              <strong id="listDoneCount">0</strong>
-              <i class="bi bi-check-circle"></i>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-orange">
-              <span>Pending</span>
-              <strong id="listPendingCount">0</strong>
-              <i class="bi bi-clock"></i>
-            </div>
-          </div>
-
-          <div class="col-6 col-xl-3">
-            <div class="stat-card stat-purple">
-              <span>References Used</span>
-              <strong id="listReferenceCount">0</strong>
-              <i class="bi bi-bookmark-star"></i>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- PEOPLE PANEL -->
-        <div class="panel">
-
-          <!-- ADD PERSON -->
-          <div id="addPersonPanel" class="add-person-panel d-none">
-
-            <div class="form-panel-title">
-              <span class="eyebrow">NEW RECORD</span>
-              <h4>
-                <i class="bi bi-person-plus-fill"></i> Add New Person
-              </h4>
-            </div>
-
-            <form id="personForm" onsubmit="confirmAddPerson(event)">
-
-              <div class="row g-3">
-
-                <!-- SURNAME FIRST -->
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Cognome *</label>
-                  <input
-                    class="form-control form-control-lg"
-                    name="cognome"
-                    required
-                    autocomplete="family-name"
-                  >
-                </div>
-
-                <!-- FIRST NAME SECOND -->
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Nome *</label>
-                  <input
-                    class="form-control form-control-lg"
-                    name="nome"
-                    required
-                    autocomplete="given-name"
-                  >
-                </div>
-
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Luogo di nascita *</label>
-                  <input
-                    class="form-control form-control-lg"
-                    name="luogo"
-                    required
-                  >
-                </div>
-
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Data di nascita *</label>
-                  <input
-                    class="form-control form-control-lg"
-                    type="date"
-                    name="data"
-                    required
-                  >
-                </div>
-
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Sesso *</label>
-                  <select
-                    class="form-select form-select-lg"
-                    name="sesso"
-                    required
-                  >
-                    <option value="">Select</option>
-                    <option>Maschio</option>
-                    <option>Femmina</option>
-                  </select>
-                </div>
-
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Number *</label>
-                  <input
-                    class="form-control form-control-lg"
-                    name="number"
-                    required
-                    placeholder="Enter number"
-                  >
-                </div>
-
-                <div class="col-md-6 col-xl-4">
-                  <label class="form-label">Reference</label>
-                  <select
-                    class="form-select form-select-lg"
-                    name="reference"
-                    id="personReference"
-                  >
-                    <option value="">No Reference</option>
-                  </select>
-                  <small class="text-secondary">
-                    Reference is optional.
-                  </small>
-                </div>
-
-              </div>
-
-              <div class="form-actions">
-                <button type="reset" class="btn btn-light btn-lg">
-                  Clear
-                </button>
-
-                <button
-                  type="submit"
-                  class="btn btn-success btn-lg px-4"
-                >
-                  <i class="bi bi-check2-circle"></i> Review & Save
-                </button>
-              </div>
-
-            </form>
-
-          </div>
-
-          <!-- FILTER AND EXPORT -->
-          <div class="toolbar">
-
-            <div class="filter-buttons" id="filterButtons">
-              <button
-                class="filter-btn active"
-                onclick="setFilter('all',this)"
-              >
-                All
-              </button>
-
-              <button
-                class="filter-btn"
-                onclick="setFilter('pending',this)"
-              >
-                Pending
-              </button>
-
-              <button
-                class="filter-btn"
-                onclick="setFilter('done',this)"
-              >
-                Complete
-              </button>
-            </div>
-
-            <button
-              class="btn btn-outline-primary btn-lg"
-              onclick="exportCSV()"
-            >
-              <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
-            </button>
-
-          </div>
-
-          <!-- SEARCH -->
-          <div class="certificate-search">
-            <div class="search-wrap">
-              <i class="bi bi-search"></i>
-
-              <input
-                id="personSearch"
-                class="form-control form-control-lg"
-                placeholder="Search surname, name, number..."
-                oninput="renderPeople()"
-              >
-            </div>
-          </div>
-
-          <!-- TABLE HEADING -->
-          <div class="table-heading">
-            <div>
-              <h4>Certificate List</h4>
-              <small id="peopleCountLabel">0 people</small>
-            </div>
-          </div>
-
-          <!-- CERTIFICATE TABLE -->
-          <div class="table-responsive data-table-wrap">
-
-            <table class="table align-middle data-table">
-
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Cognome</th>
-                  <th>Nome</th>
-                  <th>Luogo di nascita</th>
-                  <th>Data di nascita</th>
-                  <th>Sesso</th>
-                  <th>Number</th>
-                  <th>Reference</th>
-                  <th>S</th>
-                  <th id="actionHeading" class="d-none">ACTIONS</th>
-                </tr>
-              </thead>
-
-              <tbody id="peopleTableBody">
-                <tr>
-                  <td colspan="9" class="empty-cell">No records.</td>
-                </tr>
-              </tbody>
-
-            </table>
-
-          </div>
-
-          <div id="emptyListMessage" class="empty-state d-none">
-            <i class="bi bi-person-lines-fill"></i>
-            <h5>No people found</h5>
-            <p>Add a person or change your search.</p>
-          </div>
-
-        </div>
-
-      </section>
-
-    </main>
-
-    <!-- CONFIRMATION MODAL -->
-    <div
-      class="modal fade"
-      id="confirmModal"
-      tabindex="-1"
-      aria-hidden="true"
-    >
-      <div class="modal-dialog modal-dialog-centered modal-lg">
-
-        <div class="modal-content confirm-content">
-
-          <div class="modal-header">
-            <div class="confirm-icon">
-              <i class="bi bi-question-circle-fill"></i>
-            </div>
-
-            <h4 class="modal-title" id="confirmTitle">Please Confirm</h4>
-
-            <button
-              class="btn-close"
-              data-bs-dismiss="modal"
-              aria-label="Close"
-            ></button>
-          </div>
-
-          <div class="modal-body">
-            <p id="confirmMessage" class="confirm-message"></p>
-            <pre id="confirmDetails" class="confirm-details"></pre>
-          </div>
-
-          <div class="modal-footer confirm-footer">
-
-            <button
-              type="button"
-              class="btn btn-outline-secondary confirm-choice"
-              id="confirmNo"
-            >
-              <i class="bi bi-x-circle"></i> NO
-            </button>
-
-            <button
-              type="button"
-              class="btn btn-primary confirm-choice"
-              id="confirmYes"
-            >
-              <i class="bi bi-check-circle"></i> OK
-            </button>
-
-          </div>
-
+          <div id="globalSearchResults" class="global-results"></div>
         </div>
       </div>
     </div>
 
-    <!-- EDIT PERSON MODAL -->
-    <div class="modal fade" id="editPersonModal" tabindex="-1">
-
-      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-
-        <div class="modal-content">
-
-          <div class="modal-header">
-            <h4 class="modal-title">
-              <i class="bi bi-pencil-square"></i> Edit Person
-            </h4>
-
-            <button class="btn-close" data-bs-dismiss="modal"></button>
-          </div>
-
-          <div class="modal-body">
-            <form id="editPersonForm">
-              <div class="row g-3" id="editPersonFields"></div>
-            </form>
-          </div>
-
-          <div class="modal-footer">
-
-            <button
-              class="btn btn-light btn-lg"
-              data-bs-dismiss="modal"
-            >
-              Cancel
-            </button>
-
-            <button
-              class="btn btn-primary btn-lg"
-              onclick="confirmSaveEdit()"
-            >
-              Review Changes
-            </button>
-
-          </div>
-
+    <div class="panel my-lists-panel mt-4">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">YOUR SAVED LISTS</span>
+          <h4>My Lists</h4>
+          <small class="text-secondary">Open a list to view or edit its records.</small>
         </div>
+        <span class="count-pill" id="listCount">0 Lists</span>
+      </div>
+      <div id="listsContainer" class="list-grid"></div>
+    </div>
+
+    <div class="backup-bottom">
+      <div class="backup-bottom-info">
+        <i class="bi bi-shield-lock-fill"></i>
+        <div><strong>Data Backup & Restore</strong><small>Save your data or restore it from a backup file.</small></div>
+      </div>
+      <div class="backup-actions">
+        <button class="btn btn-outline-secondary btn-lg" onclick="downloadBackup()"><i class="bi bi-download"></i> Backup</button>
+        <label class="btn btn-outline-secondary btn-lg mb-0">
+          <i class="bi bi-upload"></i> Restore
+          <input type="file" accept="application/json" hidden onchange="restoreBackup(event)">
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <section id="listPage" class="d-none">
+
+    <!-- Sticky controls: Back left, List Edit right -->
+    <div class="list-sticky-bar">
+      <button class="btn btn-light back-btn" onclick="backToLists()">
+        <i class="bi bi-arrow-left"></i> Back to My Lists
+      </button>
+      <div class="edit-controls">
+        <span class="edit-status" id="editStatus"><i class="bi bi-eye"></i> Only List</span>
+        <button class="btn btn-warning" id="listEditButton" onclick="requestListEdit()">
+          <i class="bi bi-pencil-square"></i> List Edit
+        </button>
       </div>
     </div>
 
-    <!-- REFERENCE MANAGER MODAL -->
-    <div class="modal fade" id="referenceModal" tabindex="-1">
-
-      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-
-        <div class="modal-content">
-
-          <div class="modal-header">
-
-            <div>
-              <span class="eyebrow">REFERENCE DIRECTORY</span>
-              <h4 class="modal-title">
-                <i class="bi bi-bookmarks-fill"></i> Reference Manager
-              </h4>
-            </div>
-
-            <button class="btn-close" data-bs-dismiss="modal"></button>
-
-          </div>
-
-          <div class="modal-body">
-
-            <p class="text-secondary">
-              Select a reference to see the people and lists using it.
-            </p>
-
-            <div class="input-group input-group-lg mb-3">
-
-              <input
-                id="newReferenceName"
-                class="form-control"
-                placeholder="Enter reference name"
-              >
-
-              <button
-                class="btn btn-primary"
-                onclick="addReference()"
-              >
-                <i class="bi bi-plus-lg"></i> Add Reference
-              </button>
-
-            </div>
-
-            <div id="referenceList" class="reference-list"></div>
-
-          </div>
-
+    <div class="page-heading list-title-heading">
+      <div>
+        <span class="eyebrow">INDIVIDUAL LIST PAGE</span>
+        <div class="list-title-line">
+          <h2 id="selectedListTitle">List Name</h2>
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="requestRenameList()" title="Rename this list">
+            <i class="bi bi-pencil"></i> Rename
+          </button>
         </div>
+        <p id="selectedListInfo" class="text-secondary mb-0"></p>
       </div>
     </div>
 
-    <!-- REFERENCE DETAILS MODAL -->
-    <div class="modal fade" id="referenceDetailsModal" tabindex="-1">
-
-      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-
-        <div class="modal-content">
-
-          <div class="modal-header">
-
-            <div>
-              <span class="eyebrow">REFERENCE USAGE DETAILS</span>
-              <h4 class="modal-title" id="referenceDetailsTitle">
-                Reference Details
-              </h4>
-            </div>
-
-            <button class="btn-close" data-bs-dismiss="modal"></button>
-
-          </div>
-
-          <div class="modal-body" id="referenceDetailsBody"></div>
-
-          <div class="modal-footer">
-            <button
-              class="btn btn-secondary btn-lg"
-              data-bs-dismiss="modal"
-            >
-              Close
-            </button>
-          </div>
-
-        </div>
-      </div>
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-xl-3"><div class="stat-card stat-blue"><span>People in List</span><strong id="listPeopleCount">0</strong><i class="bi bi-people"></i></div></div>
+      <div class="col-6 col-xl-3"><div class="stat-card stat-green"><span>Completed</span><strong id="listDoneCount">0</strong><i class="bi bi-check-circle"></i></div></div>
+      <div class="col-6 col-xl-3"><div class="stat-card stat-orange"><span>Pending</span><strong id="listPendingCount">0</strong><i class="bi bi-clock"></i></div></div>
+      <div class="col-6 col-xl-3"><div class="stat-card stat-purple"><span>References Used</span><strong id="listReferenceCount">0</strong><i class="bi bi-bookmark-star"></i></div></div>
     </div>
 
+    <div class="panel">
+      <div id="addPersonPanel" class="add-person-panel d-none">
+        <div class="form-panel-title">
+          <span class="eyebrow">NEW RECORD</span>
+          <h4><i class="bi bi-person-plus-fill"></i> Add New Person</h4>
+        </div>
+        <form id="personForm" onsubmit="confirmAddPerson(event)">
+          <div class="row g-3">
+            <div class="col-md-6 col-xl-4"><label class="form-label">Cognome *</label><input class="form-control form-control-lg" name="cognome" required autocomplete="family-name"></div>
+            <div class="col-md-6 col-xl-4"><label class="form-label">Nome *</label><input class="form-control form-control-lg" name="nome" required autocomplete="given-name"></div>
+            <div class="col-md-6 col-xl-4"><label class="form-label">Luogo di nascita *</label><input class="form-control form-control-lg" name="luogo" required></div>
+            <div class="col-md-6 col-xl-4"><label class="form-label">Data di nascita *</label><input class="form-control form-control-lg" type="date" name="data" required></div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Sesso *</label>
+              <select class="form-select form-select-lg" name="sesso" required>
+                <option value="">Select</option><option>Maschio</option><option>Femmina</option>
+              </select>
+            </div>
+            <div class="col-md-6 col-xl-4"><label class="form-label">Number *</label><input class="form-control form-control-lg" name="number" required placeholder="Enter number"></div>
+            <div class="col-md-6 col-xl-4">
+              <label class="form-label">Reference</label>
+              <select class="form-select form-select-lg" name="reference" id="personReference"><option value="">No Reference</option></select>
+              <small class="text-secondary">Reference is optional.</small>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="reset" class="btn btn-light btn-lg">Clear</button>
+            <button type="submit" class="btn btn-success btn-lg px-4"><i class="bi bi-check2-circle"></i> Review & Save</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="toolbar">
+        <div class="filter-buttons" id="filterButtons">
+          <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+          <button class="filter-btn" onclick="setFilter('pending',this)">Pending</button>
+          <button class="filter-btn" onclick="setFilter('done',this)">Complete</button>
+        </div>
+        <button class="btn btn-outline-primary btn-lg" onclick="exportCSV()"><i class="bi bi-file-earmark-spreadsheet"></i> Export CSV</button>
+      </div>
+
+      <div class="certificate-search">
+        <div class="search-wrap">
+          <i class="bi bi-search"></i>
+          <input id="personSearch" class="form-control form-control-lg" placeholder="Search surname, name, number..." oninput="renderPeople()">
+        </div>
+      </div>
+
+      <div class="table-heading">
+        <div><h4>Certificate List</h4><small id="peopleCountLabel">0 people</small></div>
+      </div>
+
+      <div class="table-responsive data-table-wrap">
+        <table class="table align-middle data-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Cognome</th><th>Nome</th><th>Luogo di nascita</th>
+              <th>Data di nascita</th><th>Sesso</th><th>Number</th><th>Reference</th><th>S</th>
+              <th id="actionHeading" class="d-none">ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="peopleTableBody"><tr><td colspan="9" class="empty-cell">No records.</td></tr></tbody>
+        </table>
+      </div>
+      <div id="emptyListMessage" class="empty-state d-none">
+        <i class="bi bi-person-lines-fill"></i><h5>No people found</h5><p>Add a person or change your search.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- CONFIRMATION MODAL -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content confirm-content">
+      <div class="modal-header">
+        <div class="confirm-icon"><i class="bi bi-question-circle-fill"></i></div>
+        <h4 class="modal-title" id="confirmTitle">Please Confirm</h4>
+        <button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-message"></p>
+        <pre id="confirmDetails" class="confirm-details"></pre>
+      </div>
+      <div class="modal-footer confirm-footer">
+        <button type="button" class="btn btn-outline-secondary confirm-choice" id="confirmNo"><i class="bi bi-x-circle"></i> NO</button>
+        <button type="button" class="btn btn-primary confirm-choice" id="confirmYes"><i class="bi bi-check-circle"></i> OK</button>
+      </div>
+    </div>
   </div>
+</div>
 
-  <!-- SCRIPTS -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="script.js"></script>
-  <script type="module" src="firebase-sync.js"></script>
+<!-- EDIT PERSON MODAL -->
+<div class="modal fade" id="editPersonModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4 class="modal-title"><i class="bi bi-pencil-square"></i> Edit Person</h4>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="editPersonForm"><div class="row g-3" id="editPersonFields"></div></form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-light btn-lg" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary btn-lg" onclick="confirmSaveEdit()">Review Changes</button>
+      </div>
+    </div>
+  </div>
+</div>
 
+<!-- REFERENCE MANAGER MODAL -->
+<div class="modal fade" id="referenceModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">REFERENCE DIRECTORY</span>
+          <h4 class="modal-title"><i class="bi bi-bookmarks-fill"></i> Reference Manager</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-secondary">Select a reference to see the people and lists using it.</p>
+        <div class="input-group input-group-lg mb-3">
+          <input id="newReferenceName" class="form-control" placeholder="Enter reference name">
+          <button class="btn btn-primary" onclick="addReference()"><i class="bi bi-plus-lg"></i> Add Reference</button>
+        </div>
+
+        <!-- NEW: REFERENCE SEARCH -->
+        <div class="search-wrap reference-search-wrap mb-3">
+          <i class="bi bi-search"></i>
+          <input id="referenceSearch" class="form-control form-control-lg" placeholder="Search reference names..." oninput="renderReferenceList()">
+        </div>
+
+        <div id="referenceList" class="reference-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- REFERENCE DETAILS MODAL -->
+<div class="modal fade" id="referenceDetailsModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">REFERENCE USAGE DETAILS</span>
+          <h4 class="modal-title" id="referenceDetailsTitle">Reference Details</h4>
+        </div>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="referenceDetailsBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-lg" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="script.js"></script>
+<script type="module" src="firebase-sync.js"></script>
 </body>
 </html>
