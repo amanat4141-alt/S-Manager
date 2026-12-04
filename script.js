@@ -410,12 +410,6 @@ function requestDeleteList(id) {
 
 /* INDIVIDUAL LIST PAGE */
 
-/*
-  Optional second parameter:
-  When opening from Search All Lists, the search text
-  is carried into the individual list search box.
-*/
-
 function openList(id, searchQuery = "") {
   if (!departmentData()?.lists.some(l => l.id === id)) return;
 
@@ -423,7 +417,7 @@ function openList(id, searchQuery = "") {
   editMode = false;
   currentFilter = "all";
 
-  $("personSearch").value = searchQuery;
+  $("personSearch").value = String(searchQuery || "").trim();
 
   document.querySelectorAll("#filterButtons .filter-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.filter === "all");
@@ -436,14 +430,20 @@ function openList(id, searchQuery = "") {
 }
 
 /*
-  Called by the Open List button in global search.
-  It takes the current Search All Lists text and
-  transfers it to the individual list search.
+  Open the exact person's list from Search All Lists.
+  The individual search field receives Cognome + Nome,
+  not the text typed into the global search box.
 */
 
-function openListFromGlobalSearch(id) {
-  const searchQuery = $("globalSearch").value.trim();
-  openList(id, searchQuery);
+function openListFromGlobalSearch(id, personId) {
+  const list = departmentData()?.lists.find(l => l.id === id);
+  if (!list) return;
+
+  const person = list.people.find(p => p.id === personId);
+  if (!person) return;
+
+  const fullName = fullPersonName(person);
+  openList(id, fullName);
 }
 
 function renderListPage() {
@@ -1171,13 +1171,20 @@ function renderGlobalSearch() {
   departmentData().lists.forEach(list => {
     list.people.forEach(person => {
       const text = [
-        person.cognome, person.nome, person.number,
-        person.reference || "No Reference", person.luogo,
-        person.data, formatDate(person.data), person.sesso,
+        person.cognome,
+        person.nome,
+        person.number,
+        person.reference || "No Reference",
+        person.luogo,
+        person.data,
+        formatDate(person.data),
+        person.sesso,
         statusLabel(person.status)
       ].join(" ").toLowerCase();
 
-      if (text.includes(q)) matches.push({ list, person });
+      if (text.includes(q)) {
+        matches.push({ list, person });
+      }
     });
   });
 
@@ -1185,19 +1192,24 @@ function renderGlobalSearch() {
     ? matches.slice(0, 100).map(x => `
       <div class="global-result">
         <div>
-          <strong>${escapeHTML(fullPersonName(x.person))}</strong>
-          <span class="global-result-list-badge">
-            <i class="bi bi-folder-fill"></i>
-            ${escapeHTML(x.list.name)}
-          </span>
+          <div class="global-result-name-row">
+            <strong>${escapeHTML(fullPersonName(x.person))}</strong>
+
+            <span class="global-result-list-badge">
+              <i class="bi bi-folder-fill"></i>
+              ${escapeHTML(x.list.name)}
+            </span>
+          </div>
+
           <small>
             Number: ${escapeHTML(x.person.number)} ·
             Reference: ${escapeHTML(x.person.reference || "No Reference")} ·
             ${statusLabel(x.person.status)}
           </small>
         </div>
+
         <button class="btn btn-outline-primary btn-sm"
-          onclick="openListFromGlobalSearch('${escapeHTML(x.list.id)}')">
+          onclick="openListFromGlobalSearch('${escapeHTML(x.list.id)}', '${escapeHTML(x.person.id)}')">
           Open List
         </button>
       </div>
