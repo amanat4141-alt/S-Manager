@@ -141,13 +141,63 @@ function safeFileName(name) {
   return String(name || "certificate").replace(/[\\/:*?"<>|]/g, "_").trim();
 }
 
+/* DATE HELPERS */
+
+/*
+  Accepts:
+  DD/MM/YYYY
+  YYYY-MM-DD
+
+  Returns:
+  YYYY-MM-DD
+
+  Strictly validates the actual calendar date.
+*/
+
+function parseBirthDate(value) {
+  if (!value) return null;
+
+  const input = String(value).trim();
+
+  let day;
+  let month;
+  let year;
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(input)) {
+    [day, month, year] = input.split("/").map(Number);
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    [year, month, day] = input.split("-").map(Number);
+  } else {
+    return null;
+  }
+
+  if (year < 1000 || year > 9999) {
+    return null;
+  }
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 function formatDate(value) {
   if (!value) return "";
-  const parts = String(value).split("-");
-  if (parts.length === 3 && parts[0].length === 4) {
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  }
-  return value;
+
+  const isoDate = parseBirthDate(value);
+
+  if (!isoDate) return String(value);
+
+  const [year, month, day] = isoDate.split("-");
+
+  return `${day}/${month}/${year}`;
 }
 
 function normalizeReferenceName(value) {
@@ -595,6 +645,18 @@ function confirmAddPerson(event) {
   if (!form.reportValidity()) return;
 
   const data = formObject(form);
+
+  const normalizedDate = parseBirthDate(data.data);
+
+  if (!normalizedDate) {
+    alert("Please enter a valid date in DD/MM/YYYY format.");
+    form.elements.data.focus();
+    return;
+  }
+
+  // Store date as ISO YYYY-MM-DD
+  data.data = normalizedDate;
+
   data.reference = (data.reference || "").trim();
 
   const summary = [
@@ -673,7 +735,7 @@ const editFields = [
   ["cognome", "Cognome", "text"],
   ["nome", "Nome", "text"],
   ["luogo", "Luogo di nascita", "text"],
-  ["data", "Data di nascita", "date"],
+  ["data", "Data di nascita", "text"],
   ["sesso", "Sesso", "select"],
   ["number", "Number", "text"],
   ["reference", "Reference", "select"]
@@ -720,6 +782,19 @@ function requestEditPerson(id) {
               ${keepOldReference}
               ${referenceOptions}
             </select>`;
+        } else if (key === "data") {
+          control = `
+            <input
+              class="form-control form-control-lg"
+              type="text"
+              name="${key}"
+              placeholder="DD/MM/YYYY"
+              inputmode="numeric"
+              maxlength="10"
+              pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}"
+              title="Enter date in DD/MM/YYYY format, e.g. 15/03/1995"
+              required
+            >`;
         } else {
           control = `<input class="form-control form-control-lg" type="${type}" name="${key}" required>`;
         }
@@ -729,7 +804,12 @@ function requestEditPerson(id) {
 
       editFields.forEach(([key]) => {
         const input = $("editPersonForm").elements[key];
-        if (input) input.value = person[key] || "";
+
+        if (input) {
+          input.value = key === "data"
+            ? formatDate(person[key])
+            : (person[key] || "");
+        }
       });
 
       bootstrap.Modal.getOrCreateInstance($("editPersonModal")).show();
@@ -742,6 +822,18 @@ function confirmSaveEdit() {
   if (!form.reportValidity()) return;
 
   const data = formObject(form);
+
+  const normalizedDate = parseBirthDate(data.data);
+
+  if (!normalizedDate) {
+    alert("Please enter a valid date in DD/MM/YYYY format.");
+    form.elements.data.focus();
+    return;
+  }
+
+  // Store date as ISO YYYY-MM-DD
+  data.data = normalizedDate;
+
   data.reference = (data.reference || "").trim();
 
   const person = currentList().people.find(p => p.id === editingPersonId);
