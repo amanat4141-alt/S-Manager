@@ -1,3 +1,4 @@
+
 const STORAGE_KEY = "certificate_manager_desktop_v7";
 
 let database = loadDatabase();
@@ -188,18 +189,7 @@ function formatDate(value) {
   return `${day}/${month}/${year}`;
 }
 
-/*
-  AUTOMATIC DATE FORMATTING
-
-  15       -> 15/
-  1503     -> 15/03/
-  15031995 -> 15/03/1995
-
-  Day above 31 becomes 31.
-  Month above 12 becomes 12.
-
-  Works for Add Person and Edit Person.
-*/
+/* AUTOMATIC DATE FORMATTING */
 
 document.addEventListener("input", function (event) {
   const input = event.target;
@@ -216,15 +206,11 @@ document.addEventListener("input", function (event) {
 
   let digits = oldValue.replace(/\D/g, "").slice(0, 8);
 
-  // Clamp day to maximum 31.
   if (digits.length >= 2) {
     const day = Number(digits.slice(0, 2));
-    if (day > 31) {
-      digits = "31" + digits.slice(2);
-    }
+    if (day > 31) digits = "31" + digits.slice(2);
   }
 
-  // Clamp month to maximum 12.
   if (digits.length >= 4) {
     const month = Number(digits.slice(2, 4));
     if (month > 12) {
@@ -238,27 +224,13 @@ document.addEventListener("input", function (event) {
 
   let formatted = day;
 
-  // First slash immediately after 2 digits.
-  if (digits.length >= 2) {
-    formatted += "/";
-  }
-
-  if (digits.length > 2) {
-    formatted += month;
-  }
-
-  // Second slash immediately after 4 digits.
-  if (digits.length >= 4) {
-    formatted += "/";
-  }
-
-  if (digits.length > 4) {
-    formatted += year;
-  }
+  if (digits.length >= 2) formatted += "/";
+  if (digits.length > 2) formatted += month;
+  if (digits.length >= 4) formatted += "/";
+  if (digits.length > 4) formatted += year;
 
   input.value = formatted;
 
-  // Restore cursor position after inserted slashes.
   let newCursor = Math.min(digitsBeforeCursor, digits.length);
 
   if (digitsBeforeCursor >= 2) newCursor++;
@@ -299,6 +271,7 @@ function openDepartment(type) {
     : '<i class="bi bi-mortarboard-fill"></i>';
 
   $("globalSearch").value = "";
+  $("globalSearchResults").innerHTML = "";
   renderDepartment();
 }
 
@@ -437,21 +410,40 @@ function requestDeleteList(id) {
 
 /* INDIVIDUAL LIST PAGE */
 
-function openList(id) {
+/*
+  Optional second parameter:
+  When opening from Search All Lists, the search text
+  is carried into the individual list search box.
+*/
+
+function openList(id, searchQuery = "") {
   if (!departmentData()?.lists.some(l => l.id === id)) return;
 
   selectedListId = id;
   editMode = false;
   currentFilter = "all";
-  $("personSearch").value = "";
+
+  $("personSearch").value = searchQuery;
 
   document.querySelectorAll("#filterButtons .filter-btn").forEach(b => {
-    b.classList.toggle("active", b.dataset.filter === "all" || b.textContent.trim() === "All");
+    b.classList.toggle("active", b.dataset.filter === "all");
   });
 
   $("departmentScreen").classList.add("d-none");
   $("listPage").classList.remove("d-none");
+
   renderListPage();
+}
+
+/*
+  Called by the Open List button in global search.
+  It takes the current Search All Lists text and
+  transfers it to the individual list search.
+*/
+
+function openListFromGlobalSearch(id) {
+  const searchQuery = $("globalSearch").value.trim();
+  openList(id, searchQuery);
 }
 
 function renderListPage() {
@@ -722,9 +714,7 @@ function confirmAddPerson(event) {
     return;
   }
 
-  // Store date as ISO YYYY-MM-DD.
   data.data = normalizedDate;
-
   data.reference = (data.reference || "").trim();
 
   const summary = [
@@ -899,9 +889,7 @@ function confirmSaveEdit() {
     return;
   }
 
-  // Store date as ISO YYYY-MM-DD.
   data.data = normalizedDate;
-
   data.reference = (data.reference || "").trim();
 
   const person = currentList().people.find(p => p.id === editingPersonId);
@@ -1198,9 +1186,20 @@ function renderGlobalSearch() {
       <div class="global-result">
         <div>
           <strong>${escapeHTML(fullPersonName(x.person))}</strong>
-          <small>${escapeHTML(x.list.name)} · Number: ${escapeHTML(x.person.number)} · Reference: ${escapeHTML(x.person.reference || "No Reference")} · ${statusLabel(x.person.status)}</small>
+          <span class="global-result-list-badge">
+            <i class="bi bi-folder-fill"></i>
+            ${escapeHTML(x.list.name)}
+          </span>
+          <small>
+            Number: ${escapeHTML(x.person.number)} ·
+            Reference: ${escapeHTML(x.person.reference || "No Reference")} ·
+            ${statusLabel(x.person.status)}
+          </small>
         </div>
-        <button class="btn btn-outline-primary btn-sm" onclick="openList('${escapeHTML(x.list.id)}')">Open List</button>
+        <button class="btn btn-outline-primary btn-sm"
+          onclick="openListFromGlobalSearch('${escapeHTML(x.list.id)}')">
+          Open List
+        </button>
       </div>
     `).join("")
     : '<p class="text-secondary small">No matching records found.</p>';
