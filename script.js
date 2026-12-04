@@ -1,4 +1,3 @@
-
 const STORAGE_KEY = "certificate_manager_desktop_v7";
 
 let database = loadDatabase();
@@ -192,7 +191,6 @@ function formatDate(value) {
 /*
   AUTOMATIC DATE FORMATTING
 
-  Typing:
   15       -> 15/
   1503     -> 15/03/
   15031995 -> 15/03/1995
@@ -200,77 +198,73 @@ function formatDate(value) {
   Day above 31 becomes 31.
   Month above 12 becomes 12.
 
-  Works for both Add Person and Edit Person.
+  Works for Add Person and Edit Person.
 */
 
 document.addEventListener("input", function (event) {
   const input = event.target;
 
   if (!(input instanceof HTMLInputElement)) return;
-  if (!input.matches('input[name="data"]')) return;
+  if (input.name !== "data") return;
 
   const oldValue = input.value;
   const oldCursor = input.selectionStart ?? oldValue.length;
 
-  // Count numeric digits before the cursor.
   const digitsBeforeCursor = oldValue
     .slice(0, oldCursor)
     .replace(/\D/g, "").length;
 
-  // Keep only 8 digits: DDMMYYYY.
   let digits = oldValue.replace(/\D/g, "").slice(0, 8);
 
-  let day = digits.slice(0, 2);
-  let month = digits.slice(2, 4);
+  // Clamp day to maximum 31.
+  if (digits.length >= 2) {
+    const day = Number(digits.slice(0, 2));
+    if (day > 31) {
+      digits = "31" + digits.slice(2);
+    }
+  }
+
+  // Clamp month to maximum 12.
+  if (digits.length >= 4) {
+    const month = Number(digits.slice(2, 4));
+    if (month > 12) {
+      digits = digits.slice(0, 2) + "12" + digits.slice(4);
+    }
+  }
+
+  const day = digits.slice(0, 2);
+  const month = digits.slice(2, 4);
   const year = digits.slice(4, 8);
 
-  // Maximum day = 31.
-  if (day.length === 2 && Number(day) > 31) {
-    day = "31";
-  }
+  let formatted = day;
 
-  // Maximum month = 12.
-  if (month.length === 2 && Number(month) > 12) {
-    month = "12";
-  }
-
-  // Rebuild digits after applying limits.
-  digits = day + month + year;
-
-  let formatted = "";
-
-  if (digits.length > 0) {
-    formatted = digits.slice(0, 2);
-  }
-
-  // Add first slash automatically after 2 digits.
+  // First slash immediately after 2 digits.
   if (digits.length >= 2) {
     formatted += "/";
   }
 
   if (digits.length > 2) {
-    formatted += digits.slice(2, 4);
+    formatted += month;
   }
 
-  // Add second slash automatically after 4 digits.
+  // Second slash immediately after 4 digits.
   if (digits.length >= 4) {
     formatted += "/";
   }
 
   if (digits.length > 4) {
-    formatted += digits.slice(4, 8);
+    formatted += year;
   }
 
   input.value = formatted;
 
-  // Restore cursor position after automatic slashes.
-  let newCursor = digitsBeforeCursor;
+  // Restore cursor position after inserted slashes.
+  let newCursor = Math.min(digitsBeforeCursor, digits.length);
 
   if (digitsBeforeCursor >= 2) newCursor++;
   if (digitsBeforeCursor >= 4) newCursor++;
 
   newCursor = Math.min(newCursor, formatted.length);
-
   input.setSelectionRange(newCursor, newCursor);
 });
 
@@ -728,7 +722,7 @@ function confirmAddPerson(event) {
     return;
   }
 
-  // Store date as ISO YYYY-MM-DD
+  // Store date as ISO YYYY-MM-DD.
   data.data = normalizedDate;
 
   data.reference = (data.reference || "").trim();
@@ -905,7 +899,7 @@ function confirmSaveEdit() {
     return;
   }
 
-  // Store date as ISO YYYY-MM-DD
+  // Store date as ISO YYYY-MM-DD.
   data.data = normalizedDate;
 
   data.reference = (data.reference || "").trim();
