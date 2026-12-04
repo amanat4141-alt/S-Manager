@@ -190,12 +190,15 @@ function formatDate(value) {
 }
 
 /*
-  AUTOMATIC DATE SLASH
+  AUTOMATIC DATE FORMATTING
 
   Typing:
-  15  -> 15/
-  03  -> 15/03/
-  1995 -> 15/03/1995
+  15       -> 15/
+  1503     -> 15/03/
+  15031995 -> 15/03/1995
+
+  Day above 31 becomes 31.
+  Month above 12 becomes 12.
 
   Works for both Add Person and Edit Person.
 */
@@ -203,40 +206,68 @@ function formatDate(value) {
 document.addEventListener("input", function (event) {
   const input = event.target;
 
+  if (!(input instanceof HTMLInputElement)) return;
   if (!input.matches('input[name="data"]')) return;
 
   const oldValue = input.value;
   const oldCursor = input.selectionStart ?? oldValue.length;
 
-  // Count digits before the cursor so typing in the middle
-  // does not unnecessarily move the cursor to the end.
+  // Count numeric digits before the cursor.
   const digitsBeforeCursor = oldValue
     .slice(0, oldCursor)
     .replace(/\D/g, "").length;
 
-  // Keep only numbers, maximum 8 digits.
-  const digits = oldValue.replace(/\D/g, "").slice(0, 8);
+  // Keep only 8 digits: DDMMYYYY.
+  let digits = oldValue.replace(/\D/g, "").slice(0, 8);
+
+  let day = digits.slice(0, 2);
+  let month = digits.slice(2, 4);
+  const year = digits.slice(4, 8);
+
+  // Maximum day = 31.
+  if (day.length === 2 && Number(day) > 31) {
+    day = "31";
+  }
+
+  // Maximum month = 12.
+  if (month.length === 2 && Number(month) > 12) {
+    month = "12";
+  }
+
+  // Rebuild digits after applying limits.
+  digits = day + month + year;
 
   let formatted = "";
 
-  if (digits.length <= 2) {
-    formatted = digits;
-  } else if (digits.length <= 4) {
-    formatted = digits.slice(0, 2) + "/" + digits.slice(2);
-  } else {
-    formatted =
-      digits.slice(0, 2) + "/" +
-      digits.slice(2, 4) + "/" +
-      digits.slice(4);
+  if (digits.length > 0) {
+    formatted = digits.slice(0, 2);
+  }
+
+  // Add first slash automatically after 2 digits.
+  if (digits.length >= 2) {
+    formatted += "/";
+  }
+
+  if (digits.length > 2) {
+    formatted += digits.slice(2, 4);
+  }
+
+  // Add second slash automatically after 4 digits.
+  if (digits.length >= 4) {
+    formatted += "/";
+  }
+
+  if (digits.length > 4) {
+    formatted += digits.slice(4, 8);
   }
 
   input.value = formatted;
 
-  // Restore cursor position after adding slashes.
+  // Restore cursor position after automatic slashes.
   let newCursor = digitsBeforeCursor;
 
-  if (digitsBeforeCursor > 2) newCursor++;
-  if (digitsBeforeCursor > 4) newCursor++;
+  if (digitsBeforeCursor >= 2) newCursor++;
+  if (digitsBeforeCursor >= 4) newCursor++;
 
   newCursor = Math.min(newCursor, formatted.length);
 
