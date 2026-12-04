@@ -340,7 +340,17 @@
             </div>
             <div class="col-md-6 col-xl-4">
               <label class="form-label">Data di nascita *</label>
-              <input class="form-control form-control-lg" type="date" name="data" required>
+              <input
+                class="form-control form-control-lg"
+                type="text"
+                name="data"
+                placeholder="DD/MM/YYYY"
+                inputmode="numeric"
+                maxlength="10"
+                pattern="(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/[0-9]{4}"
+                title="Enter date in DD/MM/YYYY format, e.g. 15/03/1995"
+                required
+              >
             </div>
             <div class="col-md-6 col-xl-4">
               <label class="form-label">Sesso *</label>
@@ -475,7 +485,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-light btn-lg" data-bs-dismiss="modal">Cancel</button>
-        <button class="btn btn-primary btn-lg" onclick="confirmSaveEdit()">Review Changes</button>
+        <button type="button" class="btn btn-primary btn-lg" onclick="confirmSaveEdit()">Review Changes</button>
       </div>
     </div>
   </div>
