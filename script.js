@@ -143,17 +143,6 @@ function safeFileName(name) {
 
 /* DATE HELPERS */
 
-/*
-  Accepts:
-  DD/MM/YYYY
-  YYYY-MM-DD
-
-  Returns:
-  YYYY-MM-DD
-
-  Strictly validates the actual calendar date.
-*/
-
 function parseBirthDate(value) {
   if (!value) return null;
 
@@ -199,6 +188,60 @@ function formatDate(value) {
 
   return `${day}/${month}/${year}`;
 }
+
+/*
+  AUTOMATIC DATE SLASH
+
+  Typing:
+  15  -> 15/
+  03  -> 15/03/
+  1995 -> 15/03/1995
+
+  Works for both Add Person and Edit Person.
+*/
+
+document.addEventListener("input", function (event) {
+  const input = event.target;
+
+  if (!input.matches('input[name="data"]')) return;
+
+  const oldValue = input.value;
+  const oldCursor = input.selectionStart ?? oldValue.length;
+
+  // Count digits before the cursor so typing in the middle
+  // does not unnecessarily move the cursor to the end.
+  const digitsBeforeCursor = oldValue
+    .slice(0, oldCursor)
+    .replace(/\D/g, "").length;
+
+  // Keep only numbers, maximum 8 digits.
+  const digits = oldValue.replace(/\D/g, "").slice(0, 8);
+
+  let formatted = "";
+
+  if (digits.length <= 2) {
+    formatted = digits;
+  } else if (digits.length <= 4) {
+    formatted = digits.slice(0, 2) + "/" + digits.slice(2);
+  } else {
+    formatted =
+      digits.slice(0, 2) + "/" +
+      digits.slice(2, 4) + "/" +
+      digits.slice(4);
+  }
+
+  input.value = formatted;
+
+  // Restore cursor position after adding slashes.
+  let newCursor = digitsBeforeCursor;
+
+  if (digitsBeforeCursor > 2) newCursor++;
+  if (digitsBeforeCursor > 4) newCursor++;
+
+  newCursor = Math.min(newCursor, formatted.length);
+
+  input.setSelectionRange(newCursor, newCursor);
+});
 
 function normalizeReferenceName(value) {
   return String(value || "").trim().toLowerCase();
