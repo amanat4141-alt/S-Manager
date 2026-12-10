@@ -160,6 +160,13 @@ alert("AFTER LOGIN REQUEST");
 
 alert("LOGIN SUCCESSFULLY");
 
+
+
+    alert(
+  "CURRENT USER: " +
+  (auth.currentUser ? auth.currentUser.email : "NULL")
+);
+
     
   } catch (error) {
 
