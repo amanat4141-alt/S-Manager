@@ -394,6 +394,10 @@ logoutButton.addEventListener("click", async () => {
 /* AUTH STATE LISTENER */
 
 onAuthStateChanged(auth, async user => {
+
+alert(user ? "USER DETECTED" : "NO USER");
+
+  
   if (user) {
     await initializeUserData(user);
   } else {
