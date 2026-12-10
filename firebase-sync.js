@@ -132,6 +132,10 @@ function friendlyError(error) {
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
 
+
+alert("LOGIN BUTTON CLICKED");
+
+  
   const email = $("loginEmail").value.trim();
   const password = $("loginPassword").value;
 
