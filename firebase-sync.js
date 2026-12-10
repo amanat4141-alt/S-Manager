@@ -33,6 +33,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 
+alert("Firebase JavaScript is running!");
+
+
 
 console.log("FIREBASE INITIALIZED");
 alert("Firebase JavaScript is running!");
