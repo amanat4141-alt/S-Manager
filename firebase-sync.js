@@ -404,6 +404,20 @@ onAuthStateChanged(auth, async user => {
 
 alert(user ? "USER DETECTED" : "NO USER");
 
+
+alert("AUTH LISTENER STARTED");
+
+if (user) {
+  alert("USER FOUND: " + user.email);
+  await initializeUserData(user);
+  alert("USER INITIALIZATION FINISHED");
+} else {
+  alert("USER IS NULL");
+  stopCloudSync();
+  showLoginScreen();
+}
+
+
   
   if (user) {
     await initializeUserData(user);
