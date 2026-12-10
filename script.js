@@ -1,4 +1,3 @@
-
 const STORAGE_KEY = "certificate_manager_desktop_v7";
 
 let database = loadDatabase();
@@ -9,6 +8,8 @@ let editMode = false;
 let editingPersonId = null;
 let pendingAction = null;
 let confirmNoAction = null;
+
+const DEPARTMENTS = ["cpia", "unida", "course"];
 
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -49,18 +50,19 @@ function statusClass(status) {
 function normalizeData(data) {
   const result = {
     cpia: { lists: [], references: [] },
-    unida: { lists: [], references: [] }
+    unida: { lists: [], references: [] },
+    course: { lists: [], references: [] }
   };
 
-  ["cpia", "unida"].forEach(type => {
+  DEPARTMENTS.forEach(type => {
     const source = data?.[type] || {};
 
-    result[type].lists = (source.lists || []).map(list => ({
+    result[type].lists = (Array.isArray(source.lists) ? source.lists : []).map(list => ({
       ...list,
       id: list.id || uid(),
       name: list.name || "Unnamed List",
       createdAt: list.createdAt || new Date().toISOString(),
-      people: (list.people || []).map(p => ({
+      people: (Array.isArray(list.people) ? list.people : []).map(p => ({
         ...p,
         id: p.id || uid(),
         nome: p.nome || "",
@@ -75,6 +77,7 @@ function normalizeData(data) {
     }));
 
     const refs = Array.isArray(source.references) ? source.references : [];
+
     result[type].references = refs.map(r =>
       typeof r === "string"
         ? { id: uid(), name: r.trim() }
@@ -96,7 +99,10 @@ function loadDatabase() {
 
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved?.cpia && saved?.unida) return normalizeData(saved);
+
+    if (saved?.cpia && saved?.unida) {
+      return normalizeData(saved);
+    }
   } catch (e) {
     console.warn("Could not read saved data:", e);
   }
@@ -104,6 +110,7 @@ function loadDatabase() {
   for (const key of oldKeys) {
     try {
       const old = JSON.parse(localStorage.getItem(key));
+
       if (old?.cpia?.lists && old?.unida?.lists) {
         const migrated = normalizeData(old);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
@@ -120,6 +127,7 @@ function loadDatabase() {
 function saveDatabase() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+
     if (typeof window.cloudSaveHandler === "function") {
       window.cloudSaveHandler(database);
     }
@@ -133,7 +141,11 @@ function saveDatabase() {
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   }[c]));
 }
 
@@ -160,9 +172,7 @@ function parseBirthDate(value) {
     return null;
   }
 
-  if (year < 1000 || year > 9999) {
-    return null;
-  }
+  if (year < 1000 || year > 9999) return null;
 
   const date = new Date(Date.UTC(year, month - 1, day));
 
@@ -181,11 +191,9 @@ function formatDate(value) {
   if (!value) return "";
 
   const isoDate = parseBirthDate(value);
-
   if (!isoDate) return String(value);
 
   const [year, month, day] = isoDate.split("-");
-
   return `${day}/${month}/${year}`;
 }
 
@@ -250,7 +258,23 @@ function fullPersonName(person) {
 
 /* PAGE NAVIGATION */
 
+function getDepartmentTitle(type) {
+  if (type === "cpia") return "CPIA Certificate";
+  if (type === "unida") return "UNIDA Certificate";
+  if (type === "course") return "COURSE";
+  return "Certificate";
+}
+
+function getDepartmentIcon(type) {
+  if (type === "cpia") return '<i class="bi bi-patch-check-fill"></i>';
+  if (type === "unida") return '<i class="bi bi-mortarboard-fill"></i>';
+  if (type === "course") return '<i class="bi bi-journal-bookmark-fill"></i>';
+  return '<i class="bi bi-award-fill"></i>';
+}
+
 function openDepartment(type) {
+  if (!DEPARTMENTS.includes(type)) return;
+
   currentDepartment = type;
   selectedListId = null;
   editMode = false;
@@ -263,15 +287,12 @@ function openDepartment(type) {
 
   window.scrollTo({ top: 0, behavior: "instant" });
 
-  $("departmentTitle").textContent =
-    type === "cpia" ? "CPIA Certificate" : "UNIDA Certificate";
-
-  $("sectionIcon").innerHTML = type === "cpia"
-    ? '<i class="bi bi-patch-check-fill"></i>'
-    : '<i class="bi bi-mortarboard-fill"></i>';
+  $("departmentTitle").textContent = getDepartmentTitle(type);
+  $("sectionIcon").innerHTML = getDepartmentIcon(type);
 
   $("globalSearch").value = "";
   $("globalSearchResults").innerHTML = "";
+
   renderDepartment();
 }
 
@@ -288,13 +309,16 @@ function goHome() {
 function backToLists() {
   selectedListId = null;
   editMode = false;
+
   $("listPage").classList.add("d-none");
   $("departmentScreen").classList.remove("d-none");
+
   renderDepartment();
 }
 
 function renderDepartment() {
   if (!currentDepartment) return;
+
   renderStats();
   renderLists();
   renderGlobalSearch();
@@ -304,6 +328,8 @@ function renderDepartment() {
 
 function renderStats() {
   const d = departmentData();
+  if (!d) return;
+
   const people = d.lists.flatMap(l => l.people);
 
   $("statLists").textContent = d.lists.length;
@@ -333,8 +359,11 @@ function createList() {
   };
 
   departmentData().lists.unshift(list);
+
   saveDatabase();
+
   $("newListName").value = "";
+
   renderDepartment();
   openList(list.id);
 }
@@ -343,6 +372,7 @@ function createList() {
 
 function renderLists() {
   const lists = departmentData().lists;
+
   $("listCount").textContent = `${lists.length} Lists`;
 
   $("listsContainer").innerHTML = lists.length
@@ -429,11 +459,7 @@ function openList(id, searchQuery = "") {
   renderListPage();
 }
 
-/*
-  Open the exact person's list from Search All Lists.
-  The individual search field receives Cognome + Nome,
-  not the text typed into the global search box.
-*/
+/* OPEN EXACT PERSON FROM GLOBAL SEARCH */
 
 function openListFromGlobalSearch(id, personId) {
   const list = departmentData()?.lists.find(l => l.id === id);
@@ -442,8 +468,7 @@ function openListFromGlobalSearch(id, personId) {
   const person = list.people.find(p => p.id === personId);
   if (!person) return;
 
-  const fullName = fullPersonName(person);
-  openList(id, fullName);
+  openList(id, fullPersonName(person));
 }
 
 function renderListPage() {
@@ -451,6 +476,7 @@ function renderListPage() {
   if (!list) return;
 
   const people = list.people;
+
   $("selectedListTitle").textContent = list.name;
   $("selectedListInfo").textContent =
     `${people.length} people · Created ${new Date(list.createdAt).toLocaleDateString("it-IT")}`;
@@ -464,6 +490,7 @@ function renderListPage() {
   ).size;
 
   $("editStatus").classList.toggle("editing", editMode);
+
   $("editStatus").innerHTML = editMode
     ? '<i class="bi bi-pencil-fill"></i> Editing Enabled'
     : '<i class="bi bi-eye"></i> Only List';
@@ -562,8 +589,10 @@ function setFilter(filter, button) {
 
 function shortGender(value) {
   const gender = String(value || "").trim().toLowerCase();
+
   if (gender === "m" || gender.startsWith("maschio")) return "M";
   if (gender === "f" || gender.startsWith("femmina")) return "F";
+
   return "";
 }
 
@@ -577,8 +606,14 @@ function renderPeople() {
 
   let people = list.people.filter(p => {
     const text = [
-      p.cognome, p.nome, p.luogo, p.data, formatDate(p.data),
-      p.sesso, p.number, p.reference || "No Reference",
+      p.cognome,
+      p.nome,
+      p.luogo,
+      p.data,
+      formatDate(p.data),
+      p.sesso,
+      p.number,
+      p.reference || "No Reference",
       statusLabel(p.status)
     ].join(" ").toLowerCase();
 
@@ -705,7 +740,6 @@ function confirmAddPerson(event) {
   if (!form.reportValidity()) return;
 
   const data = formObject(form);
-
   const normalizedDate = parseBirthDate(data.data);
 
   if (!normalizedDate) {
@@ -815,6 +849,7 @@ function requestEditPerson(id) {
       ).join("");
 
       const oldReference = person.reference || "";
+
       const referenceExists = departmentData().references.some(r =>
         normalizeReferenceName(r.name) === normalizeReferenceName(oldReference)
       );
@@ -880,7 +915,6 @@ function confirmSaveEdit() {
   if (!form.reportValidity()) return;
 
   const data = formObject(form);
-
   const normalizedDate = parseBirthDate(data.data);
 
   if (!normalizedDate) {
@@ -947,6 +981,7 @@ function addReference() {
   }
 
   refs.push({ id: uid(), name });
+
   input.value = "";
   saveDatabase();
   renderReferenceList();
@@ -1021,7 +1056,7 @@ function renderReferenceList() {
           </div>
           <div class="reference-actions">
             <button class="btn btn-outline-primary btn-sm" onclick="showReferenceLists('${escapeHTML(r.id)}')">
-              <i class="bi bi-people"></i> View People & Lists
+              <i class="bi bi-people"></i> View People &amp; Lists
             </button>
             <button class="btn btn-outline-danger btn-sm" onclick="deleteReference('${escapeHTML(r.id)}')">
               <i class="bi bi-trash"></i> Delete
@@ -1133,6 +1168,7 @@ function deleteReference(id) {
     details,
     () => {
       const targetName = normalizeReferenceName(ref.name);
+
       dept.references = dept.references.filter(r => r.id !== id);
 
       dept.lists.forEach(list => {
@@ -1145,7 +1181,9 @@ function deleteReference(id) {
 
       saveDatabase();
       renderDepartment();
+
       if (selectedListId) renderListPage();
+
       reopenManager();
     },
     "referenceModal",
@@ -1244,9 +1282,15 @@ function exportCSV() {
   const rows = [
     ["Serial Number", "Cognome", "Nome", "Luogo di nascita", "Data di nascita", "Sesso", "Number", "Reference", "Status"],
     ...list.people.map((p, index) => [
-      index + 1, p.cognome, p.nome, p.luogo,
-      formatDate(p.data), shortGender(p.sesso), p.number,
-      p.reference || "No Reference", statusLabel(p.status)
+      index + 1,
+      p.cognome,
+      p.nome,
+      p.luogo,
+      formatDate(p.data),
+      shortGender(p.sesso),
+      p.number,
+      p.reference || "No Reference",
+      statusLabel(p.status)
     ])
   ];
 
@@ -1295,7 +1339,7 @@ function restoreBackup(event) {
 
       askConfirm(
         "Restore Backup?",
-        "This will replace all current CPIA and UNIDA data.",
+        "This will replace all current CPIA, UNIDA and COURSE data.",
         "Make sure you have downloaded a backup of your current data.",
         () => {
           database = restored;
@@ -1306,6 +1350,7 @@ function restoreBackup(event) {
 
           $("listPage").classList.add("d-none");
           $("departmentScreen").classList.remove("d-none");
+
           renderDepartment();
         }
       );
@@ -1337,7 +1382,9 @@ window.getAppDatabase = function () {
 
 window.replaceAppDatabase = function (data) {
   database = normalizeData(data);
+
   localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+
   renderDepartment();
 
   if (selectedListId) {
