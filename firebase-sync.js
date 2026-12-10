@@ -30,10 +30,9 @@ const firebaseConfig = {
   measurementId: "G-XF71L21146"
 };
 
+alert("NEW FIREBASE FILE LOADED");
+
 const app = initializeApp(firebaseConfig);
-
-
-alert("Firebase JavaScript is running!");
 
 
 
