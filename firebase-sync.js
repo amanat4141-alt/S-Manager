@@ -182,6 +182,7 @@ function friendlyError(error) {
     "Something went wrong. Please try again.";
 }
 
+
 /* =========================================================
    LOGIN
 ========================================================= */
@@ -206,16 +207,19 @@ if (loginForm) {
     showMessage("");
 
     try {
-      await signInWithEmailAndPassword(
+      const credential = await signInWithEmailAndPassword(
         auth,
         email,
         password
       );
 
+      // Immediately open the dashboard.
+      showAppScreen(credential.user);
+
       showMessage("Login successful.", "success");
 
-      // Dashboard and cloud data are handled
-      // by onAuthStateChanged below.
+      // Cloud initialization is handled by
+      // onAuthStateChanged below.
 
     } catch (error) {
       console.error("Login error:", error);
@@ -229,6 +233,7 @@ if (loginForm) {
     }
   });
 }
+
 
 /* =========================================================
    USER FIRESTORE DOCUMENT
