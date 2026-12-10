@@ -17,7 +17,9 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-/* FIREBASE CONFIG */
+/* =========================================================
+   FIREBASE CONFIG
+========================================================= */
 
 const firebaseConfig = {
   apiKey: "AIzaSyArrU5Vuphyw50qc3K1Q73wGqY7cDhGeIw",
@@ -30,33 +32,19 @@ const firebaseConfig = {
   measurementId: "G-XF71L21146"
 };
 
-alert("STEP 1: FILE LOADED");
+/* =========================================================
+   INITIALIZE FIREBASE
+========================================================= */
 
-let app;
-
-try {
-  app = initializeApp(firebaseConfig);
-  alert("STEP 2: FIREBASE INITIALIZED");
-} catch (error) {
-  alert("FIREBASE ERROR: " + error.message);
-  throw error;
-}
-
-
-
-
-
-
-
-
-
-
+const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
 const $ = id => document.getElementById(id);
 
-/* HTML ELEMENTS */
+/* =========================================================
+   HTML ELEMENTS
+========================================================= */
 
 const authScreen = $("authScreen");
 const appWorkspace = $("appWorkspace");
@@ -67,27 +55,42 @@ const logoutButton = $("logoutButton");
 const loginForm = $("loginForm");
 const loginButton = $("loginButton");
 
-/* SYNC VARIABLES */
+/* =========================================================
+   SYNC VARIABLES
+========================================================= */
 
 let currentUser = null;
 let unsubscribeCloud = null;
 let saveTimer = null;
+
 let cloudReady = false;
 let applyingCloudData = false;
 let lastSavedJSON = "";
 
+let authInitializationId = 0;
+
 const SAVE_DELAY = 800;
 
-/* MESSAGE HELPERS */
+/* =========================================================
+   MESSAGE HELPERS
+========================================================= */
 
 function showMessage(message, type = "danger") {
+  if (!authMessage) return;
+
   authMessage.textContent = message;
   authMessage.className = `auth-message text-${type}`;
 }
 
 function setSyncStatus(message, type = "") {
+  if (!syncStatus) return;
+
   syncStatus.textContent = message;
-  syncStatus.classList.remove("sync-success", "sync-error");
+
+  syncStatus.classList.remove(
+    "sync-success",
+    "sync-error"
+  );
 
   if (type === "success") {
     syncStatus.classList.add("sync-success");
@@ -98,35 +101,80 @@ function setSyncStatus(message, type = "") {
   }
 }
 
-function showLoginScreen() {
-  authScreen.classList.remove("d-none");
-  appWorkspace.classList.add("d-none");
+/* =========================================================
+   SCREEN CONTROL
+========================================================= */
 
-  accountEmail.textContent = "";
-  logoutButton.classList.add("d-none");
+function showLoginScreen() {
+  if (authScreen) {
+    authScreen.classList.remove("d-none");
+  }
+
+  if (appWorkspace) {
+    appWorkspace.classList.add("d-none");
+  }
+
+  if (accountEmail) {
+    accountEmail.textContent = "";
+  }
+
+  if (logoutButton) {
+    logoutButton.classList.add("d-none");
+  }
 
   setSyncStatus("Not connected");
 }
 
 function showAppScreen(user) {
-  authScreen.classList.add("d-none");
-  appWorkspace.classList.remove("d-none");
+  if (authScreen) {
+    authScreen.classList.add("d-none");
+  }
 
-  accountEmail.textContent = user.email || "";
-  logoutButton.classList.remove("d-none");
+  if (appWorkspace) {
+    appWorkspace.classList.remove("d-none");
+  }
+
+  if (accountEmail) {
+    accountEmail.textContent = user.email || "";
+  }
+
+  if (logoutButton) {
+    logoutButton.classList.remove("d-none");
+  }
 }
+
+/* =========================================================
+   FRIENDLY ERROR MESSAGES
+========================================================= */
 
 function friendlyError(error) {
   const messages = {
-    "auth/invalid-email": "Please enter a valid email address.",
-    "auth/user-not-found": "No account found with this email.",
-    "auth/wrong-password": "Incorrect password.",
-    "auth/invalid-credential": "Incorrect email or password.",
-    "auth/email-already-in-use": "This email is already registered.",
-    "auth/weak-password": "Password must contain at least 6 characters.",
-    "auth/network-request-failed": "Network error. Check your internet connection.",
-    "auth/too-many-requests": "Too many attempts. Please try again later.",
-    "permission-denied": "Firestore permission denied. Check your Firestore Rules."
+    "auth/invalid-email":
+      "Please enter a valid email address.",
+
+    "auth/user-not-found":
+      "No account found with this email.",
+
+    "auth/wrong-password":
+      "Incorrect password.",
+
+    "auth/invalid-credential":
+      "Incorrect email or password.",
+
+    "auth/email-already-in-use":
+      "This email is already registered.",
+
+    "auth/weak-password":
+      "Password must contain at least 6 characters.",
+
+    "auth/network-request-failed":
+      "Network error. Check your internet connection.",
+
+    "auth/too-many-requests":
+      "Too many attempts. Please try again later.",
+
+    "permission-denied":
+      "Firestore permission denied. Check your Firestore Rules."
   };
 
   return messages[error.code] ||
@@ -134,59 +182,71 @@ function friendlyError(error) {
     "Something went wrong. Please try again.";
 }
 
-/* LOGIN */
+/* =========================================================
+   LOGIN
+========================================================= */
 
-loginForm.addEventListener("submit", async event => {
-  event.preventDefault();
+if (loginForm) {
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
+    const email = $("loginEmail")?.value.trim();
+    const password = $("loginPassword")?.value;
 
-alert("LOGIN BUTTON CLICKED");
+    if (!email || !password) {
+      showMessage("Please enter email and password.");
+      return;
+    }
 
-  
-  const email = $("loginEmail").value.trim();
-  const password = $("loginPassword").value;
+    if (loginButton) {
+      loginButton.disabled = true;
+      loginButton.textContent = "Logging in...";
+    }
 
-  loginButton.disabled = true;
-  loginButton.textContent = "Logging in...";
+    showMessage("");
 
-  showMessage("");
+    try {
+      await signInWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
 
-  try {
-   alert("BEFORE LOGIN REQUEST");
+      showMessage("Login successful.", "success");
 
-const result = await signInWithEmailAndPassword(auth, email, password);
+      // Dashboard and cloud data are handled
+      // by onAuthStateChanged below.
 
-alert("AFTER LOGIN REQUEST");
+    } catch (error) {
+      console.error("Login error:", error);
+      showMessage(friendlyError(error));
 
-alert("LOGIN SUCCESSFULLY");
-
-
-
-    alert(
-  "CURRENT USER: " +
-  (auth.currentUser ? auth.currentUser.email : "NULL")
-);
-
-    
-  } catch (error) {
-
-alert("LOGIN ERROR: " + error.message);
-
-    
-    showMessage(friendlyError(error));
-  } finally {
-    loginButton.disabled = false;
-    loginButton.textContent = "Login";
-  }
-});
-
-/* USER FIRESTORE DOCUMENT */
-
-function getUserDocument(user) {
-  return doc(db, "users", user.uid, "appData", "main");
+    } finally {
+      if (loginButton) {
+        loginButton.disabled = false;
+        loginButton.textContent = "Login";
+      }
+    }
+  });
 }
 
-/* STOP CLOUD SYNC */
+/* =========================================================
+   USER FIRESTORE DOCUMENT
+========================================================= */
+
+function getUserDocument(user) {
+  return doc(
+    db,
+    "users",
+    user.uid,
+    "appData",
+    "main"
+  );
+}
+
+/* =========================================================
+   STOP CLOUD SYNC
+========================================================= */
 
 function stopCloudSync() {
   cloudReady = false;
@@ -205,24 +265,32 @@ function stopCloudSync() {
   currentUser = null;
   lastSavedJSON = "";
 
-  window.setCloudSaveHandler(null);
+  if (typeof window.setCloudSaveHandler === "function") {
+    window.setCloudSaveHandler(null);
+  }
 }
 
-/* SAVE TO FIRESTORE */
+/* =========================================================
+   SAVE TO FIRESTORE
+========================================================= */
 
 async function saveToCloud(data) {
-  if (!currentUser || !cloudReady || applyingCloudData) return;
+  if (!currentUser || !cloudReady || applyingCloudData) {
+    return;
+  }
 
   const user = currentUser;
-  const database = getUserDocument(user);
+  const userDocument = getUserDocument(user);
   const json = JSON.stringify(data);
 
-  if (json === lastSavedJSON) return;
+  if (json === lastSavedJSON) {
+    return;
+  }
 
   try {
-    setSyncStatus("Saving...", "");
+    setSyncStatus("Saving...");
 
-    await setDoc(database, {
+    await setDoc(userDocument, {
       data: data,
       updatedAt: serverTimestamp()
     });
@@ -231,111 +299,178 @@ async function saveToCloud(data) {
       lastSavedJSON = json;
       setSyncStatus("Cloud synced", "success");
     }
+
   } catch (error) {
     console.error("Cloud save error:", error);
+
     setSyncStatus("Sync failed", "error");
+
     console.error(friendlyError(error));
   }
 }
 
-/* AUTO SAVE SCHEDULER */
+/* =========================================================
+   AUTO SAVE SCHEDULER
+========================================================= */
 
 function scheduleCloudSave(data) {
-  if (!currentUser || !cloudReady || applyingCloudData) return;
+  if (!currentUser || !cloudReady || applyingCloudData) {
+    return;
+  }
 
   if (saveTimer) {
     clearTimeout(saveTimer);
   }
 
-  setSyncStatus("Changes pending...", "");
+  setSyncStatus("Changes pending...");
 
   const userId = currentUser.uid;
 
   saveTimer = setTimeout(() => {
     saveTimer = null;
 
-    if (!currentUser || currentUser.uid !== userId) return;
+    if (!currentUser || currentUser.uid !== userId) {
+      return;
+    }
 
     saveToCloud(data);
+
   }, SAVE_DELAY);
 }
 
-/* INITIALIZE USER DATA */
+/* =========================================================
+   INITIALIZE USER DATA
+========================================================= */
 
 async function initializeUserData(user) {
   stopCloudSync();
 
   currentUser = user;
 
+  // Show dashboard immediately after successful login.
   showAppScreen(user);
+
   setSyncStatus("Loading cloud data...");
 
   const userDocument = getUserDocument(user);
 
   try {
+    if (typeof window.getAppDatabase !== "function") {
+      throw new Error(
+        "App database is not ready. Check script.js loading."
+      );
+    }
+
+    if (typeof window.replaceAppDatabase !== "function") {
+      throw new Error(
+        "Database update function is missing in script.js."
+      );
+    }
+
     const localData = window.getAppDatabase();
     const localJSON = JSON.stringify(localData);
 
     const documentSnapshot = await getDoc(userDocument);
 
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
+    // Check whether the same user is still logged in.
+    if (
+      !auth.currentUser ||
+      auth.currentUser.uid !== user.uid
+    ) {
       return;
     }
 
     if (documentSnapshot.exists()) {
       const cloudData = documentSnapshot.data()?.data;
 
-      if (cloudData && cloudData.cpia && cloudData.unida) {
-        applyingCloudData = true;
-
-        try {
-          window.replaceAppDatabase(cloudData);
-
-          lastSavedJSON = JSON.stringify(
-            window.getAppDatabase()
-          );
-
-          setSyncStatus("Cloud data loaded", "success");
-        } finally {
-          applyingCloudData = false;
-        }
-      } else {
+      // Validate cloud data without rejecting older
+      // data that may not yet contain the COURSE department.
+      if (
+        !cloudData ||
+        typeof cloudData !== "object" ||
+        !cloudData.cpia ||
+        !cloudData.unida
+      ) {
         throw new Error("Cloud data format is invalid.");
       }
+
+      applyingCloudData = true;
+
+      try {
+        window.replaceAppDatabase(cloudData);
+
+        lastSavedJSON = JSON.stringify(
+          window.getAppDatabase()
+        );
+
+        setSyncStatus("Cloud data loaded", "success");
+
+      } finally {
+        applyingCloudData = false;
+      }
+
     } else {
+      // First-time cloud backup.
       await setDoc(userDocument, {
         data: localData,
         updatedAt: serverTimestamp()
       });
+
+      if (
+        !auth.currentUser ||
+        auth.currentUser.uid !== user.uid
+      ) {
+        return;
+      }
 
       lastSavedJSON = localJSON;
 
       setSyncStatus("First backup completed", "success");
     }
 
-    if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
+    if (
+      !auth.currentUser ||
+      auth.currentUser.uid !== user.uid
+    ) {
       return;
     }
 
+    // Enable automatic cloud saving.
     cloudReady = true;
 
     window.setCloudSaveHandler(scheduleCloudSave);
 
-    /* REAL-TIME CLOUD LISTENER */
+    /* =====================================================
+       REAL-TIME CLOUD LISTENER
+    ===================================================== */
 
     unsubscribeCloud = onSnapshot(
       userDocument,
 
       snapshot => {
-        if (!snapshot.exists()) return;
+        if (!snapshot.exists()) {
+          return;
+        }
 
         const cloudData = snapshot.data()?.data;
-        if (!cloudData) return;
+
+        if (!cloudData) {
+          return;
+        }
 
         const cloudJSON = JSON.stringify(cloudData);
 
-        if (cloudJSON === lastSavedJSON) return;
-        if (saveTimer) return;
+        if (cloudJSON === lastSavedJSON) {
+          return;
+        }
+
+        if (saveTimer) {
+          return;
+        }
+
+        if (!auth.currentUser || auth.currentUser.uid !== user.uid) {
+          return;
+        }
 
         applyingCloudData = true;
 
@@ -347,6 +482,11 @@ async function initializeUserData(user) {
           );
 
           setSyncStatus("Updated from cloud", "success");
+
+        } catch (error) {
+          console.error("Cloud update error:", error);
+          setSyncStatus("Cloud update failed", "error");
+
         } finally {
           applyingCloudData = false;
         }
@@ -354,7 +494,11 @@ async function initializeUserData(user) {
 
       error => {
         console.error("Cloud listener error:", error);
-        setSyncStatus("Sync connection failed", "error");
+
+        setSyncStatus(
+          "Sync connection failed",
+          "error"
+        );
       }
     );
 
@@ -364,55 +508,82 @@ async function initializeUserData(user) {
     cloudReady = false;
     applyingCloudData = false;
 
-    window.setCloudSaveHandler(null);
+    if (typeof window.setCloudSaveHandler === "function") {
+      window.setCloudSaveHandler(null);
+    }
 
     setSyncStatus("Cloud loading failed", "error");
+
+    // Keep the dashboard visible even if cloud loading fails.
+    if (auth.currentUser?.uid === user.uid) {
+      showAppScreen(user);
+    }
 
     alert(
       "Could not load cloud data.\n\n" +
       friendlyError(error) +
-      "\n\nPlease check your internet connection and Firestore Rules."
+      "\n\nYour local app data has not been deleted."
     );
   }
 }
 
-/* LOGOUT */
+/* =========================================================
+   LOGOUT
+========================================================= */
 
-logoutButton.addEventListener("click", async () => {
-  const confirmed = confirm("Are you sure you want to logout?");
-  if (!confirmed) return;
+if (logoutButton) {
+  logoutButton.addEventListener("click", async () => {
+    const confirmed = confirm(
+      "Are you sure you want to logout?"
+    );
 
-  try {
-    if (saveTimer && currentUser && cloudReady) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-
-      await saveToCloud(window.getAppDatabase());
+    if (!confirmed) {
+      return;
     }
 
-    await signOut(auth);
+    try {
+      if (saveTimer && currentUser && cloudReady) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
 
-  } catch (error) {
-    console.error("Logout error:", error);
-    alert(friendlyError(error));
-  }
-});
+        await saveToCloud(window.getAppDatabase());
+      }
 
-/* AUTH STATE LISTENER */
+      await signOut(auth);
 
+    } catch (error) {
+      console.error("Logout error:", error);
+      alert(friendlyError(error));
+    }
+  });
+}
+
+/* =========================================================
+   AUTH STATE LISTENER
+   Runs initialization only once per auth event.
+========================================================= */
 
 onAuthStateChanged(auth, async user => {
-  alert(user ? "USER DETECTED" : "NO USER");
+  const initializationId = ++authInitializationId;
 
   if (user) {
-    alert("USER FOUND: " + user.email);
+    showAppScreen(user);
 
     try {
       await initializeUserData(user);
-      alert("USER INITIALIZATION FINISHED");
+
+      // Ignore an outdated initialization.
+      if (initializationId !== authInitializationId) {
+        return;
+      }
+
     } catch (error) {
-      console.error("USER INITIALIZATION ERROR:", error);
-      alert("INITIALIZATION ERROR: " + error.message);
+      console.error("User initialization error:", error);
+
+      if (initializationId === authInitializationId) {
+        showAppScreen(user);
+        setSyncStatus("Cloud loading failed", "error");
+      }
     }
 
   } else {
