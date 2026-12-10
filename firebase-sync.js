@@ -153,7 +153,15 @@ alert("LOGIN BUTTON CLICKED");
 
   try {
     await signInWithEmailAndPassword(auth, email, password);
+
+alert("LOGIN SUCCESSFULLY");
+
+    
   } catch (error) {
+
+alert("LOGIN ERROR: " + error.message);
+
+    
     showMessage(friendlyError(error));
   } finally {
     loginButton.disabled = false;
