@@ -152,7 +152,11 @@ alert("LOGIN BUTTON CLICKED");
   showMessage("");
 
   try {
-    await signInWithEmailAndPassword(auth, email, password);
+   alert("BEFORE LOGIN REQUEST");
+
+const result = await signInWithEmailAndPassword(auth, email, password);
+
+alert("AFTER LOGIN REQUEST");
 
 alert("LOGIN SUCCESSFULLY");
 
