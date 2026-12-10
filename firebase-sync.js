@@ -16,7 +16,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-
+alert("Firebase Sync Loaded Successfully");
 /* FIREBASE CONFIG */
 
 const firebaseConfig = {
