@@ -37,8 +37,7 @@ alert("Firebase JavaScript is running!");
 
 
 
-console.log("FIREBASE INITIALIZED");
-alert("Firebase JavaScript is running!");
+
 
 
 
