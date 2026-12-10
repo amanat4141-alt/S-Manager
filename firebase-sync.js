@@ -16,7 +16,7 @@ import {
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-alert("Firebase Sync Loaded Successfully");
+
 /* FIREBASE CONFIG */
 
 const firebaseConfig = {
@@ -31,6 +31,17 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+
+
+
+console.log("FIREBASE INITIALIZED");
+alert("Firebase JavaScript is running!");
+
+
+
+
+
+
 const auth = getAuth(app);
 const db = getFirestore(app);
 
