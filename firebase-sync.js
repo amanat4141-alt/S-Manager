@@ -30,9 +30,17 @@ const firebaseConfig = {
   measurementId: "G-XF71L21146"
 };
 
-alert("NEW FIREBASE FILE LOADED");
+alert("STEP 1: FILE LOADED");
 
-const app = initializeApp(firebaseConfig);
+let app;
+
+try {
+  app = initializeApp(firebaseConfig);
+  alert("STEP 2: FIREBASE INITIALIZED");
+} catch (error) {
+  alert("FIREBASE ERROR: " + error.message);
+  throw error;
+}
 
 
 
