@@ -1,490 +1,625 @@
 
-"use strict";
-
-/*
-  COURSE DATABASE BRIDGE
-  CPIA এবং UNIDA-র ডেটা অপরিবর্তিত রাখা হবে।
-*/
+/* =========================================================
+   COURSE MANAGER
+   Separate COURSE app
+   CPIA / UNIDA data is preserved.
+========================================================= */
 
 const STORAGE_KEY = "certificate_manager_desktop_v7";
+const $ = id => document.getElementById(id);
 
 const uid = () =>
   Date.now().toString(36) +
-  Math.random().toString(36).slice(2, 8);
+  Math.random().toString(36).slice(2, 9);
 
-let database = loadCourseDatabase();
+const todayString = () => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
 
-let selectedStudentId = null;
-let studentFilter = "all";
+const escapeHTML = value =>
+  String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 
-function loadCourseDatabase() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+function parseDate(value) {
+  if (!value) return null;
+  const parts = String(value).split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
 
-    if (saved && saved.cpia && saved.unida) {
-      return {
-        ...saved,
-        cpia: saved.cpia,
-        unida: saved.unida,
-        course: normalizeCourse(saved.course)
-      };
-    }
-  } catch (error) {
-    console.error("Database read error:", error);
+function dayDifference(dateValue) {
+  const expiry = parseDate(dateValue);
+  const today = parseDate(todayString());
+  if (!expiry || !today) return null;
+  return Math.round((expiry - today) / 86400000);
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = parseDate(value);
+  if (!date) return value;
+  return date.toLocaleDateString("it-IT");
+}
+
+/* =========================================================
+   DATABASE
+========================================================= */
+
+function normalizeCourse(course) {
+  const result = {
+    ...(course && typeof course === "object" ? course : {})
+  };
+
+  result.monthlyFee =
+    Number(result.monthlyFee) >= 0
+      ? Number(result.monthlyFee)
+      : 70;
+
+  if (!Array.isArray(result.lists)) {
+    result.lists = [];
   }
 
+  result.lists = result.lists.map(list => ({
+    ...list,
+    id: list.id || uid(),
+    name: list.name || "Studenti COURSE",
+    people: Array.isArray(list.people)
+      ? list.people.map(person => ({
+          ...person,
+          id: person.id || uid(),
+          nome: person.nome || "",
+          cognome: person.cognome || "",
+          scadenza: person.scadenza || person.expiryDate || "",
+          coursePaid: person.coursePaid === true ||
+            person.coursePaid === "true",
+          paymentHistory: Array.isArray(person.paymentHistory)
+            ? person.paymentHistory
+            : []
+        }))
+      : []
+  }));
+
+  if (!result.lists.length) {
+    result.lists.push({
+      id: uid(),
+      name: "Studenti COURSE",
+      people: []
+    });
+  }
+
+  if (!Array.isArray(result.references)) {
+    result.references = [];
+  }
+
+  return result;
+}
+
+function loadDatabase() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved) {
+      const parsed = JSON.parse(saved);
+
+      if (parsed && typeof parsed === "object") {
+        return {
+          ...parsed,
+          course: normalizeCourse(parsed.course)
+        };
+      }
+    }
+  } catch (error) {
+    console.error("Database loading error:", error);
+  }
+
+  console.warn(
+    "Existing database was not found. Make sure CPIA/UNIDA data is already stored before using COURSE."
+  );
+
   return {
-    cpia: { lists: [], references: [] },
-    unida: { lists: [], references: [] },
     course: normalizeCourse({})
   };
 }
 
-function normalizeCourse(source) {
-  source = source && typeof source === "object" ? source : {};
+let database = loadDatabase();
+let activeFilter = "all";
+let editingStudentId = null;
+let selectedStudentId = null;
+let cloudSaveHandler = null;
 
-  const course = {
-    ...source,
-    lists: Array.isArray(source.lists) ? source.lists : [],
-    references: Array.isArray(source.references) ? source.references : [],
-    monthlyFee: Number.isFinite(Number(source.monthlyFee))
-      ? Number(source.monthlyFee)
-      : 70
-  };
+function currentCourse() {
+  return database.course;
+}
 
-  course.lists = course.lists.map(list => ({
-    ...list,
-    id: list.id || uid(),
-    name: list.name || "COURSE Students",
-    createdAt: list.createdAt || new Date().toISOString(),
-    people: Array.isArray(list.people) ? list.people : []
-  }));
+function currentList() {
+  const course = currentCourse();
 
-  return course;
+  if (!course.lists.length) {
+    course.lists.push({
+      id: uid(),
+      name: "Studenti COURSE",
+      people: []
+    });
+  }
+
+  return course.lists[0];
 }
 
 function allStudents() {
-  return database.course.lists.flatMap(list =>
-    list.people.map(person => ({
+  return currentCourse().lists.flatMap(list =>
+    (list.people || []).map(person => ({
       ...person,
       _listId: list.id
     }))
   );
 }
 
-function saveCourseDatabase() {
+function findStudent(id) {
+  for (const list of currentCourse().lists) {
+    const student = list.people.find(person => person.id === id);
+    if (student) return { student, list };
+  }
+  return null;
+}
+
+function saveDatabase() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
 
-    if (typeof window.cloudSaveHandler === "function") {
-      window.cloudSaveHandler(database);
+    if (typeof cloudSaveHandler === "function") {
+      cloudSaveHandler(database);
     }
 
     renderDashboard();
     renderStudents();
-    renderPaymentHistory();
   } catch (error) {
-    console.error(error);
-    alert("Could not save data. Please check your browser storage.");
+    console.error("Save error:", error);
+    alert("Database save error. Please check your storage.");
   }
 }
 
-/*
-  Firebase sync bridge.
-  CPIA/UNIDA cloud data is kept as received.
-*/
+/* Firebase bridge: firebase-sync.js uses these functions. */
 
 window.getAppDatabase = function () {
   return database;
 };
 
 window.replaceAppDatabase = function (data) {
-  if (!data || !data.cpia || !data.unida) {
-    console.error("Invalid cloud database.");
-    return;
-  }
+  if (!data || typeof data !== "object") return;
 
+  // Preserve CPIA, UNIDA and every other top-level property.
   database = {
     ...data,
-    cpia: data.cpia,
-    unida: data.unida,
     course: normalizeCourse(data.course)
   };
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+  } catch (error) {
+    console.error("Cloud data local save error:", error);
+  }
 
+  updateFeeInput();
   renderDashboard();
   renderStudents();
-  renderPaymentHistory();
 };
 
 window.setCloudSaveHandler = function (handler) {
-  window.cloudSaveHandler = handler;
+  cloudSaveHandler = handler;
 };
 
-/* DATE HELPERS */
+/* =========================================================
+   STUDENT STATUS
+========================================================= */
 
-function todayISO() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
-function dateDifference(dateValue) {
-  if (!dateValue) return null;
-
-  const date = new Date(dateValue + "T00:00:00");
-  if (Number.isNaN(date.getTime())) return null;
-
-  const today = new Date(todayISO() + "T00:00:00");
-
-  return Math.round((date - today) / 86400000);
-}
-
-function expiryInfo(student) {
-  const days = dateDifference(student.scadenza);
+function getExpiryInfo(student) {
+  const days = dayDifference(student.scadenza);
 
   if (days === null) {
-    return { type: "invalid", label: "No date", days: null };
+    return {
+      type: "no-date",
+      label: "No Scadenza",
+      className: "status-pending"
+    };
   }
 
   if (days < 0) {
     return {
       type: "expired",
       label: `Scaduta da ${Math.abs(days)} gg`,
-      days
+      className: "status-expired"
     };
   }
 
   if (days === 0) {
-    return { type: "today", label: "Scade oggi", days };
+    return {
+      type: "today",
+      label: "Scade oggi",
+      className: "status-today"
+    };
   }
 
   return {
-    type: "upcoming",
+    type: "future",
     label: `Tra ${days} gg`,
-    days
+    className: "status-done"
   };
 }
 
-function formatItalianDate(value) {
-  if (!value) return "—";
+function getStudentFilter(student) {
+  const expiry = getExpiryInfo(student);
 
-  const parts = value.split("-");
-  if (parts.length !== 3) return value;
+  if (expiry.type === "expired") return "expired";
 
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function euro(value) {
-  return "€" + Number(value || 0).toFixed(2);
-}
-
-function escapeCourseHTML(value = "") {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[char]));
-}
-
-/* STUDENT STORAGE */
-
-function ensureStudentList() {
-  if (!database.course.lists.length) {
-    database.course.lists.push({
-      id: uid(),
-      name: "COURSE Students",
-      createdAt: new Date().toISOString(),
-      people: []
-    });
+  if (
+    expiry.type === "today" ||
+    (expiry.type === "future" &&
+      dayDifference(student.scadenza) <= 30)
+  ) {
+    return "upcoming";
   }
 
-  return database.course.lists[0];
+  if (student.coursePaid) return "paid";
+
+  return "unpaid";
 }
 
-function findStudent(id) {
-  for (const list of database.course.lists) {
-    const student = list.people.find(person => person.id === id);
-    if (student) return { student, list };
-  }
-
-  return null;
-}
-
-/* ADD STUDENT */
-
-function addStudent(event) {
-  event.preventDefault();
-
-  const form = document.getElementById("studentForm");
-  if (!form.reportValidity()) return;
-
-  const data = Object.fromEntries(new FormData(form).entries());
-
-  const nome = data.nome.trim();
-  const cognome = data.cognome.trim();
-  const scadenza = data.scadenza;
-
-  if (!nome || !cognome || !scadenza) return;
-
-  const list = ensureStudentList();
-
-  list.people.push({
-    id: uid(),
-    nome,
-    cognome,
-    scadenza,
-    coursePaid: data.paid === "true",
-    paymentHistory: [],
-    createdAt: new Date().toISOString()
-  });
-
-  form.reset();
-
-  saveCourseDatabase();
-}
-
-/* DASHBOARD */
+/* =========================================================
+   DASHBOARD
+========================================================= */
 
 function renderDashboard() {
   const students = allStudents();
+  const fee = Number(currentCourse().monthlyFee) || 0;
 
-  const paid = students.filter(student => student.coursePaid === true);
-  const unpaid = students.filter(student => student.coursePaid !== true);
+  const paid = students.filter(student =>
+    student.coursePaid &&
+    getStudentFilter(student) !== "expired"
+  );
 
-  const fee = Number(database.course.monthlyFee || 0);
+  const unpaid = students.filter(student =>
+    !student.coursePaid &&
+    getStudentFilter(student) !== "expired"
+  );
 
-  document.getElementById("totalStudents").textContent = students.length;
-  document.getElementById("paidStudents").textContent = paid.length;
-  document.getElementById("unpaidStudents").textContent = unpaid.length;
-  document.getElementById("totalDue").textContent =
-    euro(unpaid.length * fee);
+  const expired = students.filter(student =>
+    getStudentFilter(student) === "expired"
+  );
 
-  document.getElementById("monthlyFee").value = fee;
+  if ($("totalStudents")) {
+    $("totalStudents").textContent = students.length;
+  }
+
+  if ($("paidStudents")) {
+    $("paidStudents").textContent = paid.length;
+  }
+
+  if ($("unpaidStudents")) {
+    $("unpaidStudents").textContent = unpaid.length;
+  }
+
+  if ($("totalToCollect")) {
+    $("totalToCollect").textContent =
+      "€" + (unpaid.length * fee).toFixed(2);
+  }
+
+  if ($("monthlyFee")) {
+    $("monthlyFee").value = fee;
+  }
+
+  // Optional: if an expired counter is added later.
+  if ($("expiredStudents")) {
+    $("expiredStudents").textContent = expired.length;
+  }
 }
 
-function saveMonthlyFee() {
-  const input = document.getElementById("monthlyFee");
-  const fee = Number(input.value);
+function updateFeeInput() {
+  if ($("monthlyFee")) {
+    $("monthlyFee").value = currentCourse().monthlyFee;
+  }
+}
 
-  if (!Number.isFinite(fee) || fee < 0) {
-    alert("Please enter a valid monthly fee.");
+/* =========================================================
+   STUDENT LIST
+========================================================= */
+
+function renderStudents() {
+  const container = $("studentList");
+  if (!container) return;
+
+  const search = ($("studentSearch")?.value || "")
+    .trim()
+    .toLowerCase();
+
+  let students = allStudents();
+
+  if (activeFilter !== "all") {
+    students = students.filter(student =>
+      getStudentFilter(student) === activeFilter
+    );
+  }
+
+  if (search) {
+    students = students.filter(student =>
+      `${student.nome} ${student.cognome}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }
+
+  students.sort((a, b) => {
+    const da = parseDate(a.scadenza);
+    const db = parseDate(b.scadenza);
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return da - db;
+  });
+
+  if (!students.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <i class="bi bi-people"></i>
+        <p>No students found.</p>
+      </div>
+    `;
     return;
   }
 
-  database.course.monthlyFee = fee;
+  container.innerHTML = students.map(student => {
+    const expiry = getExpiryInfo(student);
+    const paymentStatus = student.coursePaid
+      ? "Pagato"
+      : "Da pagare";
 
-  saveCourseDatabase();
-  alert("Monthly fee updated.");
+    return `
+      <div class="panel student-card mb-3"
+           data-student-id="${escapeHTML(student.id)}">
+
+        <div class="d-flex justify-content-between
+                    align-items-start gap-2 flex-wrap">
+
+          <div>
+            <h6 class="mb-1">
+              ${escapeHTML(student.nome)}
+              ${escapeHTML(student.cognome)}
+            </h6>
+
+            <div class="small text-muted">
+              Scadenza: ${escapeHTML(formatDate(student.scadenza))}
+            </div>
+
+            <div class="mt-2">
+              <span class="status-dot ${expiry.className}">
+                ${escapeHTML(expiry.label)}
+              </span>
+              <span class="badge ${
+                student.coursePaid
+                  ? "text-bg-success"
+                  : "text-bg-warning"
+              } ms-1">
+                ${paymentStatus}
+              </span>
+            </div>
+          </div>
+
+          <div class="action-group">
+            <button class="action-btn action-edit"
+                    data-action="edit"
+                    data-id="${escapeHTML(student.id)}"
+                    title="Edit">
+              <i class="bi bi-pencil"></i>
+            </button>
+
+            <button class="action-btn action-delete"
+                    data-action="delete"
+                    data-id="${escapeHTML(student.id)}"
+                    title="Delete">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button class="btn btn-success btn-sm"
+                  data-action="payment"
+                  data-id="${escapeHTML(student.id)}">
+            <i class="bi bi-cash"></i> Payment Record
+          </button>
+
+          <button class="btn btn-outline-primary btn-sm"
+                  data-action="history"
+                  data-id="${escapeHTML(student.id)}">
+            <i class="bi bi-clock-history"></i> Payment History
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
-/* STUDENT FILTER */
+/* =========================================================
+   FILTER BUTTONS
+========================================================= */
 
-function setStudentFilter(filter, button) {
-  studentFilter = filter;
+function setupFilters() {
+  const filters = $("studentFilters");
+  if (!filters) return;
 
-  document.querySelectorAll("#studentFilters .filter-btn")
-    .forEach(item => item.classList.toggle("active", item === button));
+  filters.addEventListener("click", event => {
+    const button = event.target.closest("[data-filter]");
+    if (!button) return;
 
-  renderStudents();
+    activeFilter = button.dataset.filter;
+
+    filters.querySelectorAll("[data-filter]")
+      .forEach(item => item.classList.remove("active"));
+
+    button.classList.add("active");
+    renderStudents();
+  });
 }
 
-function studentMatchesFilter(student) {
-  const expiry = expiryInfo(student);
+/* =========================================================
+   ADD / EDIT STUDENT
+========================================================= */
 
-  switch (studentFilter) {
-    case "expired":
-      return expiry.type === "expired";
+function resetStudentForm() {
+  $("studentForm")?.reset();
 
-    case "upcoming":
-      return expiry.type === "upcoming" || expiry.type === "today";
+  if ($("studentId")) $("studentId").value = "";
+  if ($("studentPaid")) $("studentPaid").value = "false";
 
-    case "paid":
-      return student.coursePaid === true;
+  editingStudentId = null;
 
-    case "unpaid":
-      return student.coursePaid !== true;
+  if ($("studentSubmit")) {
+    $("studentSubmit").innerHTML =
+      '<i class="bi bi-plus-circle"></i> Add Student';
+  }
 
-    default:
-      return true;
+  if ($("cancelEdit")) {
+    $("cancelEdit").style.display = "none";
   }
 }
-
-/* RENDER STUDENTS */
-
-function renderStudents() {
-  const body = document.getElementById("studentTableBody");
-  if (!body) return;
-
-  const query = document.getElementById("studentSearch").value
-    .trim().toLowerCase();
-
-  const students = allStudents().filter(student => {
-    const name = `${student.cognome || ""} ${student.nome || ""}`.toLowerCase();
-
-    return name.includes(query) && studentMatchesFilter(student);
-  });
-
-  document.getElementById("studentCount").textContent =
-    `${students.length} studenti`;
-
-  document.getElementById("studentEmpty")
-    .classList.toggle("d-none", students.length > 0);
-
-  body.innerHTML = students.length
-    ? students.map(student => {
-        const expiry = expiryInfo(student);
-
-        let expiryClass = "text-success";
-        if (expiry.type === "expired") expiryClass = "text-danger fw-bold";
-        if (expiry.type === "today") expiryClass = "text-warning fw-bold";
-
-        const paidLabel = student.coursePaid
-          ? '<span class="badge text-bg-success">Pagato</span>'
-          : '<span class="badge text-bg-warning">Da pagare</span>';
-
-        return `
-          <tr>
-            <td>
-              <strong>${escapeCourseHTML(student.cognome)} ${escapeCourseHTML(student.nome)}</strong>
-            </td>
-
-            <td>${formatItalianDate(student.scadenza)}</td>
-
-            <td>
-              <span class="${expiryClass}">
-                ${escapeCourseHTML(expiry.label)}
-              </span>
-            </td>
-
-            <td>${paidLabel}</td>
-
-            <td>
-              <div class="action-group">
-                <button class="action-btn action-edit"
-                  title="Edit"
-                  onclick="editStudent('${student.id}')">
-                  <i class="bi bi-pencil"></i>
-                </button>
-
-                <button class="action-btn action-done"
-                  title="Payment Record"
-                  onclick="openPayment('${student.id}')">
-                  <i class="bi bi-cash-coin"></i>
-                </button>
-
-                <button class="action-btn action-delete"
-                  title="Delete"
-                  onclick="deleteStudent('${student.id}')">
-                  <i class="bi bi-trash"></i>
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join("")
-    : "";
-}
-
-/* EDIT STUDENT */
 
 function editStudent(id) {
   const found = findStudent(id);
   if (!found) return;
 
-  const form = document.getElementById("editStudentForm");
+  const student = found.student;
 
-  form.elements.id.value = found.student.id;
-  form.elements.nome.value = found.student.nome || "";
-  form.elements.cognome.value = found.student.cognome || "";
-  form.elements.scadenza.value = found.student.scadenza || "";
+  editingStudentId = id;
 
-  bootstrap.Modal.getOrCreateInstance(
-    document.getElementById("editStudentModal")
-  ).show();
+  $("studentId").value = id;
+  $("studentNome").value = student.nome || "";
+  $("studentCognome").value = student.cognome || "";
+  $("studentExpiry").value = student.scadenza || "";
+  $("studentPaid").value = student.coursePaid ? "true" : "false";
+
+  $("studentSubmit").innerHTML =
+    '<i class="bi bi-check-circle"></i> Update Student';
+
+  $("cancelEdit").style.display = "block";
+
+  $("studentForm").scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
 }
 
-function saveStudentEdit() {
-  const form = document.getElementById("editStudentForm");
+function handleStudentSubmit(event) {
+  event.preventDefault();
 
-  if (!form.reportValidity()) return;
+  const nome = $("studentNome").value.trim();
+  const cognome = $("studentCognome").value.trim();
+  const scadenza = $("studentExpiry").value;
+  const coursePaid = $("studentPaid").value === "true";
 
-  const found = findStudent(form.elements.id.value);
-  if (!found) return;
+  if (!nome || !cognome || !scadenza) {
+    alert("Please complete all student fields.");
+    return;
+  }
 
-  found.student.nome = form.elements.nome.value.trim();
-  found.student.cognome = form.elements.cognome.value.trim();
-  found.student.scadenza = form.elements.scadenza.value;
+  if (editingStudentId) {
+    const found = findStudent(editingStudentId);
+    if (!found) return;
 
-  bootstrap.Modal.getOrCreateInstance(
-    document.getElementById("editStudentModal")
-  ).hide();
+    Object.assign(found.student, {
+      nome,
+      cognome,
+      scadenza,
+      coursePaid
+    });
+  } else {
+    currentList().people.push({
+      id: uid(),
+      nome,
+      cognome,
+      scadenza,
+      coursePaid,
+      paymentHistory: []
+    });
+  }
 
-  saveCourseDatabase();
+  saveDatabase();
+  resetStudentForm();
 }
 
-/* DELETE STUDENT */
+/* =========================================================
+   DELETE STUDENT
+========================================================= */
 
 function deleteStudent(id) {
   const found = findStudent(id);
   if (!found) return;
 
-  const name = `${found.student.cognome} ${found.student.nome}`;
+  const name =
+    `${found.student.nome} ${found.student.cognome}`;
 
-  if (!confirm(`Delete ${name}? This cannot be undone.`)) return;
+  if (!confirm(`Delete ${name}?`)) return;
 
-  found.list.people = found.list.people.filter(person => person.id !== id);
+  found.list.people = found.list.people.filter(
+    student => student.id !== id
+  );
 
-  saveCourseDatabase();
+  saveDatabase();
 }
 
-/* PAYMENT RECORD */
+/* =========================================================
+   PAYMENT RECORD
+========================================================= */
 
-function openPayment(id) {
+function openPaymentModal(id) {
   const found = findStudent(id);
   if (!found) return;
 
+  const student = found.student;
   selectedStudentId = id;
 
-  const student = found.student;
+  $("paymentStudentId").value = id;
+  $("paymentStudentName").textContent =
+    `${student.nome} ${student.cognome}`;
 
-  document.getElementById("paymentStudentName").textContent =
-    `${student.cognome} ${student.nome}`;
+  $("paymentAmount").value =
+    Number(currentCourse().monthlyFee).toFixed(2);
 
-  document.getElementById("paymentAmount").value =
-    database.course.monthlyFee || 70;
-
-  document.getElementById("paymentDate").value = todayISO();
-
-  document.getElementById("newScadenza").value =
-    student.scadenza || "";
+  $("paymentDate").value = todayString();
+  $("paymentExpiry").value = student.scadenza || "";
 
   bootstrap.Modal.getOrCreateInstance(
-    document.getElementById("paymentModal")
+    $("paymentModal")
   ).show();
 }
 
-function confirmPayment() {
-  const found = findStudent(selectedStudentId);
+function handlePaymentSubmit(event) {
+  event.preventDefault();
+
+  const id = $("paymentStudentId").value;
+  const found = findStudent(id);
   if (!found) return;
 
-  const amount = Number(document.getElementById("paymentAmount").value);
-  const paymentDate = document.getElementById("paymentDate").value;
-  const newScadenza = document.getElementById("newScadenza").value;
+  const amount = Number($("paymentAmount").value);
+  const paymentDate = $("paymentDate").value;
+  const newExpiry = $("paymentExpiry").value;
 
-  if (!Number.isFinite(amount) || amount < 0) {
+  if (!Number.isFinite(amount) || amount <= 0) {
     alert("Enter a valid payment amount.");
     return;
   }
 
-  if (!paymentDate || !newScadenza) {
-    alert("Please enter payment date and new Scadenza.");
+  if (!paymentDate || !newExpiry) {
+    alert("Enter payment date and new Scadenza.");
     return;
   }
 
@@ -494,68 +629,152 @@ function confirmPayment() {
     student.paymentHistory = [];
   }
 
-  student.paymentHistory.unshift({
+  student.paymentHistory.push({
     id: uid(),
     amount,
     paymentDate,
-    oldScadenza: student.scadenza || "",
-    newScadenza,
+    oldExpiry: student.scadenza || "",
+    newExpiry,
     createdAt: new Date().toISOString()
   });
 
+  student.scadenza = newExpiry;
   student.coursePaid = true;
-  student.scadenza = newScadenza;
+
+  saveDatabase();
 
   bootstrap.Modal.getOrCreateInstance(
-    document.getElementById("paymentModal")
+    $("paymentModal")
   ).hide();
 
-  selectedStudentId = null;
+  $("paymentForm").reset();
 
-  saveCourseDatabase();
+  alert("Payment saved successfully.");
 }
 
-/* PAYMENT HISTORY */
+/* =========================================================
+   PAYMENT HISTORY
+========================================================= */
 
-function renderPaymentHistory() {
-  const box = document.getElementById("paymentHistory");
-  if (!box) return;
+function showPaymentHistory(id) {
+  const found = findStudent(id);
+  if (!found) return;
 
-  const records = [];
+  const student = found.student;
+  const history = student.paymentHistory || [];
 
-  allStudents().forEach(student => {
-    (student.paymentHistory || []).forEach(payment => {
-      records.push({
-        ...payment,
-        studentName: `${student.cognome || ""} ${student.nome || ""}`.trim()
-      });
-    });
-  });
+  $("paymentHistoryContent").innerHTML = `
+    <h6>
+      ${escapeHTML(student.nome)}
+      ${escapeHTML(student.cognome)}
+    </h6>
 
-  records.sort((a, b) =>
-    String(b.paymentDate || "").localeCompare(String(a.paymentDate || ""))
+    ${
+      history.length
+        ? `
+          <div class="table-responsive">
+            <table class="table table-bordered table-sm">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Old Scadenza</th>
+                  <th>New Scadenza</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${history.slice().reverse().map(payment => `
+                  <tr>
+                    <td>${escapeHTML(formatDate(payment.paymentDate))}</td>
+                    <td>€${Number(payment.amount || 0).toFixed(2)}</td>
+                    <td>${escapeHTML(formatDate(payment.oldExpiry))}</td>
+                    <td>${escapeHTML(formatDate(payment.newExpiry))}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `
+        : `<div class="empty-state">No payment history yet.</div>`
+    }
+  `;
+
+  bootstrap.Modal.getOrCreateInstance(
+    $("historyModal")
+  ).show();
+}
+
+/* =========================================================
+   MONTHLY FEE
+========================================================= */
+
+function saveMonthlyFee() {
+  const fee = Number($("monthlyFee").value);
+
+  if (!Number.isFinite(fee) || fee < 0) {
+    alert("Enter a valid monthly fee.");
+    return;
+  }
+
+  currentCourse().monthlyFee = fee;
+  saveDatabase();
+
+  alert("Monthly fee updated.");
+}
+
+/* =========================================================
+   EVENT LISTENERS
+========================================================= */
+
+function setupEvents() {
+  $("studentForm")?.addEventListener(
+    "submit",
+    handleStudentSubmit
   );
 
-  box.innerHTML = records.length
-    ? records.map(record => `
-        <div class="reference-row">
-          <div>
-            <strong>${escapeCourseHTML(record.studentName)}</strong>
-            <small class="d-block text-secondary">
-              ${formatItalianDate(record.paymentDate)}
-              · New Scadenza: ${formatItalianDate(record.newScadenza)}
-            </small>
-          </div>
-          <strong class="text-success">${euro(record.amount)}</strong>
-        </div>
-      `).join("")
-    : '<div class="empty-state"><p>No payment records yet.</p></div>';
+  $("cancelEdit")?.addEventListener(
+    "click",
+    resetStudentForm
+  );
+
+  $("saveFeeButton")?.addEventListener(
+    "click",
+    saveMonthlyFee
+  );
+
+  $("paymentForm")?.addEventListener(
+    "submit",
+    handlePaymentSubmit
+  );
+
+  $("studentSearch")?.addEventListener(
+    "input",
+    renderStudents
+  );
+
+  $("studentList")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+
+    const id = button.dataset.id;
+    const action = button.dataset.action;
+
+    if (action === "edit") editStudent(id);
+    if (action === "delete") deleteStudent(id);
+    if (action === "payment") openPaymentModal(id);
+    if (action === "history") showPaymentHistory(id);
+  });
+
+  setupFilters();
 }
 
-/* INITIAL PAGE */
+/* =========================================================
+   START
+========================================================= */
 
 document.addEventListener("DOMContentLoaded", () => {
+  setupEvents();
+  updateFeeInput();
   renderDashboard();
   renderStudents();
-  renderPaymentHistory();
 });
