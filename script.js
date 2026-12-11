@@ -1,13 +1,18 @@
 
 const STORAGE_KEY = "certificate_manager_desktop_v7";
 
-// IMPORTANT: These must be declared BEFORE loadDatabase().
+// এগুলো loadDatabase() চালানোর আগেই তৈরি থাকতে হবে।
 const DEPARTMENTS = ["cpia", "unida", "course"];
 
-const uid = () =>
-  Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const $ = id => document.getElementById(id);
 
+const uid = () =>
+  Date.now().toString(36) +
+  Math.random().toString(36).slice(2, 8);
+
+// এখন database লোড হবে।
 let database = loadDatabase();
+
 let currentDepartment = null;
 let selectedListId = null;
 let currentFilter = "all";
@@ -16,8 +21,6 @@ let editingPersonId = null;
 let pendingAction = null;
 let confirmNoAction = null;
 
-const $ = id => document.getElementById(id);
-
 const departmentData = () =>
   currentDepartment ? database[currentDepartment] : null;
 
@@ -25,6 +28,7 @@ const currentList = () =>
   departmentData()?.lists.find(l => l.id === selectedListId);
 
 const STATUS_ORDER = ["joma", "pending", "done"];
+
 
 function normalizeStatus(status) {
   const value = String(status || "").toLowerCase();
