@@ -1,7 +1,6 @@
 
 /* =========================================================
    COURSE MERGED SYSTEM
-   Works inside Certificate Manager Pro.
    CPIA / UNIDA data and Firebase bridge are preserved.
 ========================================================= */
 
@@ -12,9 +11,7 @@
 
   let activeListId = null;
   let activeFilter = "all";
-  let searchText = "";
-let courseEditMode = false;
-   
+  let courseEditMode = false;
 
   const $ = id => document.getElementById(id);
 
@@ -30,6 +27,10 @@ let courseEditMode = false;
       '"': "&quot;",
       "'": "&#039;"
     })[char]);
+
+  /* =======================================================
+     DATABASE
+  ======================================================= */
 
   function getDB() {
     if (typeof window.getAppDatabase !== "function") {
@@ -49,25 +50,32 @@ let courseEditMode = false;
       };
     }
 
-    const course = database.course;
+    const c = database.course;
 
-    if (!Array.isArray(course.lists)) course.lists = [];
-    if (!Array.isArray(course.references)) course.references = [];
+    if (!Array.isArray(c.lists)) c.lists = [];
+    if (!Array.isArray(c.references)) c.references = [];
 
-    const fee = Number(course.monthlyFee);
-    course.monthlyFee =
+    const fee = Number(c.monthlyFee);
+    c.monthlyFee =
       Number.isFinite(fee) && fee >= 0 ? fee : 70;
 
-    course.lists.forEach(list => {
+    c.lists.forEach(list => {
+      if (!list.id) list.id = uid();
+      if (!list.name) list.name = "Unnamed List";
       if (!Array.isArray(list.people)) list.people = [];
 
       list.people.forEach(person => {
+        if (!person.id) person.id = uid();
+
         if (!Array.isArray(person.paymentHistory)) {
           person.paymentHistory = [];
         }
 
         person.scadenza =
           person.scadenza || person.expiryDate || "";
+
+        person.expiryDate =
+          person.expiryDate || person.scadenza || "";
 
         person.coursePaid =
           person.coursePaid === true ||
@@ -83,20 +91,20 @@ let courseEditMode = false;
   }
 
   function save() {
-    if (!getDB()) return;
+    const db = getDB();
+    if (!db) return;
 
     try {
-      // Uses the existing main app save function.
       if (typeof window.saveDatabase === "function") {
         window.saveDatabase();
       } else {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify(getDB())
+          JSON.stringify(db)
         );
 
         if (typeof window.cloudSaveHandler === "function") {
-          window.cloudSaveHandler(getDB());
+          window.cloudSaveHandler(db);
         }
       }
 
@@ -108,9 +116,7 @@ let courseEditMode = false;
   }
 
   function allStudents() {
-    const lists = course()?.lists || [];
-
-    return lists.flatMap(list =>
+    return (course()?.lists || []).flatMap(list =>
       (list.people || []).map(person => ({
         ...person,
         _listId: list.id,
@@ -121,17 +127,19 @@ let courseEditMode = false;
 
   function findStudent(id) {
     for (const list of course()?.lists || []) {
-      const student = list.people.find(p => p.id === id);
-
+      const student = (list.people || []).find(p => p.id === id);
       if (student) return { student, list };
     }
-
     return null;
   }
 
   function findList(id) {
     return (course()?.lists || []).find(list => list.id === id);
   }
+
+  /* =======================================================
+     DATE AND STATUS
+  ======================================================= */
 
   function dateValue(value) {
     if (!value) return null;
@@ -149,11 +157,7 @@ let courseEditMode = false;
       return null;
     }
 
-    if (
-      date.getFullYear() !== Number(
-        text.includes("/") ? text.split("/")[2] : text.split("-")[0]
-      )
-    ) return null;
+    if (Number.isNaN(date.getTime())) return null;
 
     date.setHours(0, 0, 0, 0);
     return date;
@@ -161,12 +165,7 @@ let courseEditMode = false;
 
   function today() {
     const d = new Date();
-
-    return new Date(
-      d.getFullYear(),
-      d.getMonth(),
-      d.getDate()
-    );
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
   }
 
   function dateString() {
@@ -190,17 +189,15 @@ let courseEditMode = false;
 
   function formatDate(value) {
     const d = dateValue(value);
-
     return d ? d.toLocaleDateString("it-IT") : "—";
   }
 
   function expiryInfo(student) {
-    const days = daysLeft(student.scadenza);
+    const days = daysLeft(student.scadenza || student.expiryDate);
 
     if (days === null) {
       return {
         label: "No Scadenza",
-        className: "status-pending",
         type: "no-date"
       };
     }
@@ -208,7 +205,6 @@ let courseEditMode = false;
     if (days < 0) {
       return {
         label: `Scaduta da ${Math.abs(days)} gg`,
-        className: "status-expired",
         type: "expired"
       };
     }
@@ -216,14 +212,12 @@ let courseEditMode = false;
     if (days === 0) {
       return {
         label: "Scade oggi",
-        className: "status-today",
         type: "today"
       };
     }
 
     return {
       label: `Tra ${days} gg`,
-      className: "status-done",
       type: "future"
     };
   }
@@ -237,7 +231,7 @@ let courseEditMode = false;
   }
 
   /* =======================================================
-     COURSE SCREEN
+     CREATE COURSE SCREEN
   ======================================================= */
 
   function createScreen() {
@@ -254,22 +248,33 @@ let courseEditMode = false;
     screen.innerHTML = `
       <style>
         #courseScreen .course-stat {
+          background: #fff;
           border-radius: 16px;
           padding: 18px;
-          background: #fff;
+          min-height: 112px;
           box-shadow: 0 4px 18px rgba(30,40,70,.06);
-          height: 100%;
+          position: relative;
+          overflow: hidden;
+        }
+
+        #courseScreen .course-stat span {
+          color: #68738a;
+          font-size: .88rem;
         }
 
         #courseScreen .course-stat strong {
           display: block;
           font-size: 1.65rem;
           margin-top: 5px;
+          color: #202b3c;
         }
 
-        #courseScreen .course-stat span {
-          color: #68738a;
-          font-size: .88rem;
+        #courseScreen .course-stat > i {
+          position: absolute;
+          right: 17px;
+          bottom: 15px;
+          font-size: 1.5rem;
+          opacity: .8;
         }
 
         #courseScreen .course-panel {
@@ -279,66 +284,6 @@ let courseEditMode = false;
           box-shadow: 0 4px 18px rgba(30,40,70,.05);
         }
 
-        #courseScreen .course-list-card {
-          background: #fff;
-          border: 1px solid #e7eaf1;
-          border-radius: 15px;
-          padding: 17px;
-          height: 100%;
-        }
-
-        #courseScreen .course-list-card h5 {
-          overflow-wrap: anywhere;
-        }
-
-        #courseScreen .course-student {
-          background: #fff;
-          border: 1px solid #e7eaf1;
-          border-radius: 14px;
-          padding: 16px;
-          margin-bottom: 12px;
-        }
-
-        #courseScreen .course-status {
-          display: inline-block;
-          padding: 5px 10px;
-          border-radius: 20px;
-          font-size: .78rem;
-          font-weight: 600;
-        }
-
-        #courseScreen .course-paid {
-          color: #087443;
-          background: #d8f6e7;
-        }
-
-        #courseScreen .course-unpaid {
-          color: #b42318;
-          background: #fee4e2;
-        }
-
-        #courseScreen .course-expired {
-          color: #b42318;
-          background: #fee4e2;
-        }
-
-        #courseScreen .course-action-row {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 7px;
-          margin-top: 13px;
-        }
-
-        #courseScreen .course-action-row .btn {
-          font-size: .82rem;
-        }
-
-        #courseScreen .course-filter.active {
-          background: #6254dc;
-          color: white;
-          border-color: #6254dc;
-        }
-
         #courseScreen .course-back {
           position: sticky;
           top: 0;
@@ -346,15 +291,171 @@ let courseEditMode = false;
           background: #f6f7fb;
           padding: 8px 0 12px;
         }
+
+        #courseScreen .course-status {
+          display: inline-block;
+          padding: 5px 10px;
+          border-radius: 20px;
+          font-size: .78rem;
+          font-weight: 650;
+          white-space: nowrap;
+        }
+
+        #courseScreen .course-paid {
+          color: #087443;
+          background: #d8f6e7;
+        }
+
+        #courseScreen .course-unpaid,
+        #courseScreen .course-expired {
+          color: #b42318;
+          background: #fee4e2;
+        }
+
+        #courseScreen .course-today {
+          color: #b54708;
+          background: #fff0d9;
+        }
+
+        #courseScreen .course-future {
+          color: #087443;
+          background: #d8f6e7;
+        }
+
+        #courseScreen .course-no-date {
+          color: #475467;
+          background: #eaecf0;
+        }
+
+        #courseScreen .course-table-wrap {
+          overflow-x: auto;
+          border: 1px solid #e6eaf0;
+          border-radius: 12px;
+          background: #fff;
+          -webkit-overflow-scrolling: touch;
+        }
+
+        #courseScreen .course-table {
+          min-width: 850px;
+          margin: 0;
+          vertical-align: middle;
+        }
+
+        #courseScreen .course-table thead th {
+          background: #f1f4fa;
+          color: #344054;
+          font-size: .82rem;
+          white-space: nowrap;
+          padding: 13px 10px;
+          border-bottom: 1px solid #e3e8ef;
+        }
+
+        #courseScreen .course-table tbody td {
+          padding: 12px 10px;
+          white-space: nowrap;
+          font-size: .88rem;
+        }
+
+        #courseScreen .course-table tbody tr:hover {
+          background: #f8faff;
+        }
+
+        #courseScreen .course-name {
+          font-weight: 650;
+          color: #202b3c;
+        }
+
+        #courseScreen .course-row-actions {
+          display: flex;
+          gap: 5px;
+          flex-wrap: nowrap;
+        }
+
+        #courseScreen .course-row-actions .btn {
+          padding: 5px 9px;
+          font-size: .8rem;
+        }
+
+        #courseScreen .course-filter.active {
+          background: #6254dc;
+          color: #fff;
+          border-color: #6254dc;
+        }
+
+        #courseScreen .course-mode-notice {
+          border-radius: 10px;
+          font-size: .85rem;
+        }
+
+        #courseScreen .course-list-card {
+          height: 100%;
+          background: #fff;
+          border: 1px solid #e7eaf1;
+          border-radius: 15px;
+          padding: 17px;
+          transition: .2s ease;
+        }
+
+        #courseScreen .course-list-card:hover {
+          box-shadow: 0 7px 22px rgba(30,40,70,.08);
+          transform: translateY(-2px);
+        }
+
+        #courseScreen .course-list-card .list-card-open {
+          cursor: pointer;
+        }
+
+        #courseScreen .course-list-card .list-card-text h5 {
+          overflow-wrap: anywhere;
+        }
+
+        #courseScreen .course-empty {
+          text-align: center;
+          padding: 35px 15px;
+          color: #7b8496;
+        }
+
+        #courseScreen .course-empty i {
+          font-size: 2.5rem;
+        }
+
+        #courseScreen .course-action-buttons {
+          display: flex;
+          gap: 7px;
+          flex-wrap: wrap;
+          margin-top: 15px;
+        }
+
+        #courseScreen .course-action-buttons .btn {
+          font-size: .82rem;
+        }
+
+        @media (max-width: 576px) {
+          #courseScreen .course-panel {
+            padding: 15px;
+          }
+
+          #courseScreen .course-stat {
+            padding: 14px;
+          }
+
+          #courseScreen .course-stat strong {
+            font-size: 1.35rem;
+          }
+
+          #courseScreen .course-table {
+            min-width: 820px;
+          }
+        }
       </style>
 
       <div class="course-back">
-        <button class="btn btn-light back-btn"
-                data-action="home">
+        <button class="btn btn-light back-btn" data-action="home">
           <i class="bi bi-arrow-left"></i> Home
         </button>
       </div>
 
+      <!-- DASHBOARD -->
       <div id="courseDashboard">
 
         <div class="page-heading mb-4">
@@ -367,62 +468,95 @@ let courseEditMode = false;
           </div>
         </div>
 
-        <div class="row g-3 mb-4">
-
+        <div class="row g-3 stats-row mb-4">
           <div class="col-6 col-xl-3">
-            <div class="course-stat">
+            <div class="stat-card stat-blue">
               <span>Total Students</span>
               <strong id="courseTotalStudents">0</strong>
-              <i class="bi bi-people text-primary"></i>
+              <i class="bi bi-people"></i>
             </div>
           </div>
 
           <div class="col-6 col-xl-3">
-            <div class="course-stat">
+            <div class="stat-card stat-green">
               <span>Paid Students</span>
               <strong id="coursePaidStudents">0</strong>
-              <i class="bi bi-check-circle text-success"></i>
+              <i class="bi bi-check-circle"></i>
             </div>
           </div>
 
           <div class="col-6 col-xl-3">
-            <div class="course-stat">
+            <div class="stat-card stat-orange">
               <span>Unpaid Students</span>
               <strong id="courseUnpaidStudents">0</strong>
-              <i class="bi bi-clock text-danger"></i>
+              <i class="bi bi-clock"></i>
             </div>
           </div>
 
           <div class="col-6 col-xl-3">
-            <div class="course-stat">
+            <div class="stat-card stat-purple">
               <span>Total To Collect</span>
               <strong id="courseTotalCollect">€0.00</strong>
-              <i class="bi bi-cash-stack text-warning"></i>
+              <i class="bi bi-cash-stack"></i>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+          <div class="col-xl-4">
+            <div class="panel create-panel h-100">
+              <div class="panel-heading">
+                <div>
+                  <span class="eyebrow">COURSE SETTINGS</span>
+                  <h4>Monthly Fee</h4>
+                </div>
+                <i class="bi bi-currency-euro panel-icon"></i>
+              </div>
+
+              <div class="input-group input-group-lg">
+                <input id="courseMonthlyFee"
+                       type="number"
+                       min="0"
+                       step="0.01"
+                       class="form-control"
+                       placeholder="Monthly fee">
+
+                <button class="btn btn-primary" data-action="save-fee">
+                  <i class="bi bi-check2"></i> Save
+                </button>
+              </div>
             </div>
           </div>
 
-        </div>
+          <div class="col-xl-8">
+            <div class="panel search-panel h-100">
+              <div class="panel-heading">
+                <div>
+                  <span class="eyebrow">QUICK FIND</span>
+                  <h4>Search All COURSE</h4>
+                </div>
+              </div>
 
-        <div class="course-panel mb-4">
-          <h5><i class="bi bi-currency-euro"></i> Monthly Fee</h5>
+              <div class="search-wrap">
+                <i class="bi bi-search"></i>
+                <input id="courseGlobalSearch"
+                       class="form-control form-control-lg"
+                       placeholder="Search list or student name...">
+              </div>
 
-          <div class="input-group input-group-lg">
-            <input id="courseMonthlyFee"
-                   type="number"
-                   min="0"
-                   step="0.01"
-                   class="form-control"
-                   placeholder="Monthly fee">
-
-            <button class="btn btn-primary"
-                    data-action="save-fee">
-              <i class="bi bi-check2"></i> Save Fee
-            </button>
+              <div id="courseGlobalResults" class="global-results mt-2"></div>
+            </div>
           </div>
         </div>
 
-        <div class="course-panel mb-4">
-          <h5><i class="bi bi-folder-plus"></i> Create New List</h5>
+        <div class="panel create-panel mb-4">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">CREATE WORKSPACE</span>
+              <h4>Create New List</h4>
+            </div>
+            <i class="bi bi-folder-plus panel-icon"></i>
+          </div>
 
           <form id="courseListForm" class="input-group input-group-lg">
             <input id="courseNewListName"
@@ -436,42 +570,37 @@ let courseEditMode = false;
           </form>
         </div>
 
-        <div class="course-panel mb-4">
-          <h5><i class="bi bi-search"></i> Search All COURSE</h5>
-
-          <input id="courseGlobalSearch"
-                 class="form-control form-control-lg"
-                 placeholder="Search list or student name...">
-
-          <div id="courseGlobalResults" class="mt-3"></div>
-        </div>
-
-        <div class="course-panel">
-          <div class="d-flex justify-content-between
-                      align-items-center flex-wrap gap-2 mb-3">
+        <div class="panel my-lists-panel">
+          <div class="panel-heading">
             <div>
-              <h5 class="mb-1">My COURSE Lists</h5>
+              <span class="eyebrow">YOUR SAVED LISTS</span>
+              <h4>My COURSE Lists</h4>
               <small class="text-secondary">
-                Open a list to manage its students.
+                Choose View to see records or Edit to manage them.
               </small>
             </div>
 
-            <span class="badge text-bg-primary"
-                  id="courseListCount">0 Lists</span>
+            <span class="count-pill" id="courseListCount">0 Lists</span>
           </div>
 
-          <div class="row g-3" id="courseLists"></div>
+          <div class="row g-3 list-grid" id="courseLists"></div>
         </div>
       </div>
 
+      <!-- STUDENT LIST PAGE -->
       <div id="courseListPage" class="d-none">
 
-        <div class="page-heading mb-3">
+        <div class="list-sticky-bar mb-3">
+          <button class="btn btn-light back-btn" data-action="back-lists">
+            <i class="bi bi-arrow-left"></i> Back to My Lists
+          </button>
+        </div>
+
+        <div class="page-heading list-title-heading mb-3">
           <div>
             <span class="eyebrow">COURSE STUDENT LIST</span>
             <h2 id="courseSelectedListName">Student List</h2>
-            <p id="courseSelectedListInfo"
-               class="text-secondary"></p>
+            <p id="courseSelectedListInfo" class="text-secondary mb-0"></p>
           </div>
         </div>
 
@@ -479,12 +608,28 @@ let courseEditMode = false;
 
           <div class="d-flex flex-wrap gap-2
                       justify-content-between align-items-center mb-3">
+
             <h5 class="mb-0">Students</h5>
 
-            <button class="btn btn-success"
-                    data-action="add-student">
-              <i class="bi bi-person-plus"></i> Add Student
-            </button>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-outline-primary"
+                      id="courseEditModeButton"
+                      data-action="toggle-edit">
+                <i class="bi bi-pencil-square"></i> Edit List
+              </button>
+
+              <button class="btn btn-success d-none"
+                      id="courseAddStudentButton"
+                      data-action="add-student">
+                <i class="bi bi-person-plus"></i> Add Student
+              </button>
+            </div>
+          </div>
+
+          <div id="courseModeNotice"
+               class="alert alert-info course-mode-notice py-2 mb-3">
+            <i class="bi bi-eye"></i>
+            View mode — click Edit List to make changes.
           </div>
 
           <div class="row g-2 mb-3">
@@ -495,8 +640,7 @@ let courseEditMode = false;
             </div>
 
             <div class="col-md-4">
-              <select id="courseStudentFilter"
-                      class="form-select">
+              <select id="courseStudentFilter" class="form-select">
                 <option value="all">All Students</option>
                 <option value="paid">Paid</option>
                 <option value="unpaid">Unpaid</option>
@@ -508,31 +652,29 @@ let courseEditMode = false;
           <div class="d-flex flex-wrap gap-2 mb-3">
             <button class="btn btn-sm btn-outline-primary course-filter active"
                     data-filter="all">All</button>
+
             <button class="btn btn-sm btn-outline-success course-filter"
                     data-filter="paid">Paid</button>
+
             <button class="btn btn-sm btn-outline-danger course-filter"
                     data-filter="unpaid">Unpaid</button>
+
             <button class="btn btn-sm btn-outline-secondary course-filter"
                     data-filter="expired">Expired</button>
           </div>
 
           <div id="courseStudents"></div>
         </div>
-
-        <button class="btn btn-light back-btn"
-                data-action="back-lists">
-          <i class="bi bi-arrow-left"></i> Back to My Lists
-        </button>
       </div>
 
+      <!-- MODAL -->
       <div class="modal fade" id="courseModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
           <div class="modal-content">
 
             <div class="modal-header">
               <h5 class="modal-title" id="courseModalTitle">COURSE</h5>
-              <button class="btn-close"
-                      data-bs-dismiss="modal"></button>
+              <button class="btn-close" data-bs-dismiss="modal"></button>
             </div>
 
             <div class="modal-body" id="courseModalBody"></div>
@@ -543,9 +685,12 @@ let courseEditMode = false;
     `;
 
     main.appendChild(screen);
-
     return screen;
   }
+
+  /* =======================================================
+     MODAL
+  ======================================================= */
 
   function showModal(title, content) {
     $("courseModalTitle").textContent = title;
@@ -584,56 +729,65 @@ let courseEditMode = false;
     $("courseTotalStudents").textContent = students.length;
     $("coursePaidStudents").textContent = paid.length;
     $("courseUnpaidStudents").textContent = unpaid.length;
+
     $("courseTotalCollect").textContent =
       "€" + (unpaid.length * fee).toFixed(2);
 
     $("courseMonthlyFee").value = fee;
-
-    $("courseListCount").textContent =
-      `${c.lists.length} Lists`;
+    $("courseListCount").textContent = `${c.lists.length} Lists`;
 
     const container = $("courseLists");
 
     if (!c.lists.length) {
       container.innerHTML = `
         <div class="col-12">
-          <div class="text-center text-secondary py-4">
+          <div class="empty-lists text-center py-4">
             <i class="bi bi-folder2-open fs-1"></i>
-            <p class="mt-2">No COURSE lists yet.</p>
+            <p class="mt-2 mb-0">No COURSE lists yet.</p>
           </div>
-        </div>
-      `;
+        </div>`;
       return;
     }
 
     container.innerHTML = c.lists.map(list => `
       <div class="col-md-6 col-xl-4">
-        <div class="course-list-card">
+        <div class="list-card h-100">
 
-          <div class="d-flex justify-content-between gap-2">
-            <div>
-              <i class="bi bi-folder-fill fs-3 text-primary"></i>
-              <h5 class="mt-2 mb-1">${esc(list.name)}</h5>
-              <small class="text-secondary">
-                ${(list.people || []).length} Students
-              </small>
+          <div class="list-card-open"
+               role="button"
+               data-action="open-list"
+               data-id="${esc(list.id)}">
+
+            <div class="list-card-icon">
+              <i class="bi bi-folder-fill"></i>
+            </div>
+
+            <div class="list-card-text">
+              <h5>${esc(list.name)}</h5>
+              <small>${(list.people || []).length} Students</small>
             </div>
           </div>
 
-          <div class="d-flex flex-wrap gap-2 mt-3">
-            <button class="btn btn-primary btn-sm"
+          <div class="d-flex gap-2 flex-wrap mt-3">
+            <button class="btn btn-sm btn-outline-primary"
                     data-action="open-list"
                     data-id="${esc(list.id)}">
-              <i class="bi bi-folder2-open"></i> Open
+              <i class="bi bi-eye"></i> View
             </button>
 
-            <button class="btn btn-outline-secondary btn-sm"
+            <button class="btn btn-sm btn-primary"
+                    data-action="edit-list"
+                    data-id="${esc(list.id)}">
+              <i class="bi bi-pencil-square"></i> Edit
+            </button>
+
+            <button class="btn btn-sm btn-outline-secondary"
                     data-action="rename-list"
                     data-id="${esc(list.id)}">
               <i class="bi bi-pencil"></i> Rename
             </button>
 
-            <button class="btn btn-outline-danger btn-sm"
+            <button class="btn btn-sm btn-outline-danger"
                     data-action="delete-list"
                     data-id="${esc(list.id)}">
               <i class="bi bi-trash"></i> Delete
@@ -646,7 +800,7 @@ let courseEditMode = false;
   }
 
   /* =======================================================
-     STUDENT LIST RENDER
+     STUDENT TABLE RENDER
   ======================================================= */
 
   function renderStudents() {
@@ -670,15 +824,15 @@ let courseEditMode = false;
 
     if (search) {
       students = students.filter(student =>
-        `${student.nome} ${student.cognome}`
+        `${student.nome || ""} ${student.cognome || ""}`
           .toLowerCase()
           .includes(search)
       );
     }
 
     students.sort((a, b) => {
-      const da = dateValue(a.scadenza);
-      const db = dateValue(b.scadenza);
+      const da = dateValue(a.scadenza || a.expiryDate);
+      const db = dateValue(b.scadenza || b.expiryDate);
 
       if (!da && !db) return 0;
       if (!da) return 1;
@@ -691,92 +845,144 @@ let courseEditMode = false;
     $("courseSelectedListInfo").textContent =
       `${list.people.length} students in this list`;
 
+    const editButton = $("courseEditModeButton");
+    const addButton = $("courseAddStudentButton");
+    const notice = $("courseModeNotice");
+
+    if (editButton) {
+      editButton.innerHTML = courseEditMode
+        ? '<i class="bi bi-eye"></i> Finish Editing'
+        : '<i class="bi bi-pencil-square"></i> Edit List';
+    }
+
+    if (addButton) {
+      addButton.classList.toggle("d-none", !courseEditMode);
+    }
+
+    if (notice) {
+      notice.className = courseEditMode
+        ? "alert alert-warning course-mode-notice py-2 mb-3"
+        : "alert alert-info course-mode-notice py-2 mb-3";
+
+      notice.innerHTML = courseEditMode
+        ? '<i class="bi bi-pencil-square"></i> Edit mode — you can add, edit, delete and record payments.'
+        : '<i class="bi bi-eye"></i> View mode — click Edit List to make changes.';
+    }
+
     const container = $("courseStudents");
 
     if (!students.length) {
       container.innerHTML = `
-        <div class="text-center text-secondary py-4">
+        <div class="empty-lists text-center py-4">
           <i class="bi bi-people fs-1"></i>
-          <p class="mt-2">No students found.</p>
-        </div>
-      `;
+          <p class="mt-2 mb-0">No students found.</p>
+        </div>`;
       return;
     }
 
-    container.innerHTML = students.map(student => {
-      const expiry = expiryInfo(student);
-      const paid = student.coursePaid;
+    container.innerHTML = `
+      <div class="course-table-wrap">
+        <table class="table table-hover course-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Student Name</th>
+              <th>Expiry Date</th>
+              <th>Expiry Status</th>
+              <th>Payment</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
 
-      return `
-        <div class="course-student">
+          <tbody>
+            ${students.map((student, index) => {
+              const expiry = expiryInfo(student);
+              const paid = student.coursePaid;
 
-          <div class="d-flex justify-content-between
-                      align-items-start flex-wrap gap-2">
+              let expiryClass = "course-no-date";
 
-            <div>
-              <h6 class="mb-1">
-                ${esc(student.nome)} ${esc(student.cognome)}
-              </h6>
+              if (expiry.type === "expired") {
+                expiryClass = "course-expired";
+              } else if (expiry.type === "today") {
+                expiryClass = "course-today";
+              } else if (expiry.type === "future") {
+                expiryClass = "course-future";
+              }
 
-              <div class="small text-secondary">
-                Scadenza: ${esc(formatDate(student.scadenza))}
-              </div>
+              return `
+                <tr>
+                  <td>${index + 1}</td>
 
-              <div class="mt-2">
-                <span class="course-status ${
-                  expiry.type === "expired" || expiry.type === "today"
-                    ? "course-expired"
-                    : "course-paid"
-                }">
-                  ${esc(expiry.label)}
-                </span>
+                  <td>
+                    <span class="course-name">
+                      ${esc(student.nome)} ${esc(student.cognome)}
+                    </span>
+                  </td>
 
-                <span class="course-status ${
-                  paid ? "course-paid" : "course-unpaid"
-                }">
-                  ${paid ? "PAID" : "UNPAID"}
-                </span>
-              </div>
-            </div>
+                  <td>${esc(formatDate(student.scadenza || student.expiryDate))}</td>
 
-          </div>
+                  <td>
+                    <span class="course-status ${expiryClass}">
+                      ${esc(expiry.label)}
+                    </span>
+                  </td>
 
-          <div class="course-action-row">
+                  <td>
+                    <span class="course-status ${
+                      paid ? "course-paid" : "course-unpaid"
+                    }">
+                      ${paid ? "PAID" : "UNPAID"}
+                    </span>
+                  </td>
 
-            <button class="btn btn-outline-primary btn-sm"
-                    data-action="view-student"
-                    data-id="${esc(student.id)}">
-              <i class="bi bi-eye"></i> View
-            </button>
+                  <td>
+                    <div class="course-row-actions">
 
-            <button class="btn btn-outline-secondary btn-sm"
-                    data-action="edit-student"
-                    data-id="${esc(student.id)}">
-              <i class="bi bi-pencil"></i> Edit
-            </button>
+                      <button class="btn btn-outline-primary"
+                              data-action="view-student"
+                              data-id="${esc(student.id)}"
+                              title="View">
+                        <i class="bi bi-eye"></i>
+                      </button>
 
-            <button class="btn btn-outline-danger btn-sm"
-                    data-action="delete-student"
-                    data-id="${esc(student.id)}">
-              <i class="bi bi-trash"></i> Delete
-            </button>
+                      ${courseEditMode ? `
+                        <button class="btn btn-outline-secondary"
+                                data-action="edit-student"
+                                data-id="${esc(student.id)}"
+                                title="Edit">
+                          <i class="bi bi-pencil"></i>
+                        </button>
 
-            <button class="btn btn-success btn-sm"
-                    data-action="payment"
-                    data-id="${esc(student.id)}">
-              <i class="bi bi-cash"></i> Payment
-            </button>
+                        <button class="btn btn-outline-danger"
+                                data-action="delete-student"
+                                data-id="${esc(student.id)}"
+                                title="Delete">
+                          <i class="bi bi-trash"></i>
+                        </button>
 
-            <button class="btn btn-outline-dark btn-sm"
-                    data-action="history"
-                    data-id="${esc(student.id)}">
-              <i class="bi bi-clock-history"></i> History
-            </button>
+                        <button class="btn btn-success"
+                                data-action="payment"
+                                data-id="${esc(student.id)}"
+                                title="Payment">
+                          <i class="bi bi-cash"></i>
+                        </button>
+                      ` : ""}
 
-          </div>
-        </div>
-      `;
-    }).join("");
+                      <button class="btn btn-outline-dark"
+                              data-action="history"
+                              data-id="${esc(student.id)}"
+                              title="Payment History">
+                        <i class="bi bi-clock-history"></i>
+                      </button>
+
+                    </div>
+                  </td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
   }
 
   function render() {
@@ -812,12 +1018,13 @@ let courseEditMode = false;
     save();
   }
 
-  function openList(id) {
+  function openList(id, allowEdit = false) {
     const list = findList(id);
     if (!list) return;
 
     activeListId = id;
     activeFilter = "all";
+    courseEditMode = Boolean(allowEdit);
 
     $("courseDashboard").classList.add("d-none");
     $("courseListPage").classList.remove("d-none");
@@ -839,6 +1046,7 @@ let courseEditMode = false;
 
   function backToLists() {
     activeListId = null;
+    courseEditMode = false;
 
     $("courseListPage").classList.add("d-none");
     $("courseDashboard").classList.remove("d-none");
@@ -852,7 +1060,6 @@ let courseEditMode = false;
     if (!list) return;
 
     const name = prompt("Enter new list name:", list.name);
-
     if (name === null) return;
 
     if (!name.trim()) {
@@ -868,15 +1075,15 @@ let courseEditMode = false;
     const list = findList(id);
     if (!list) return;
 
-    if (!confirm(
-      `Delete "${list.name}" and all its students?`
-    )) return;
+    if (!confirm(`Delete "${list.name}" and all its students?`)) {
+      return;
+    }
 
-    course().lists = course().lists.filter(item =>
-      item.id !== id
-    );
+    course().lists = course().lists.filter(item => item.id !== id);
 
-    if (activeListId === id) backToLists();
+    if (activeListId === id) {
+      backToLists();
+    }
 
     save();
   }
@@ -886,6 +1093,8 @@ let courseEditMode = false;
   ======================================================= */
 
   function studentForm(student = null) {
+    if (!courseEditMode) return;
+
     showModal(
       student ? "Edit Student" : "Add Student",
       `
@@ -915,7 +1124,7 @@ let courseEditMode = false;
                    type="date"
                    class="form-control"
                    required
-                   value="${esc(student?.scadenza || "")}">
+                   value="${esc(student?.scadenza || student?.expiryDate || "")}">
           </div>
 
           <div class="mb-3">
@@ -943,6 +1152,8 @@ let courseEditMode = false;
 
   function saveStudentForm(event) {
     event.preventDefault();
+
+    if (!courseEditMode) return;
 
     const form = event.target;
     if (form.id !== "courseStudentForm") return;
@@ -990,11 +1201,12 @@ let courseEditMode = false;
   }
 
   function deleteStudent(id) {
+    if (!courseEditMode) return;
+
     const found = findStudent(id);
     if (!found) return;
 
-    const name =
-      `${found.student.nome} ${found.student.cognome}`;
+    const name = `${found.student.nome} ${found.student.cognome}`;
 
     if (!confirm(`Delete ${name}?`)) return;
 
@@ -1020,7 +1232,7 @@ let courseEditMode = false;
         <hr>
 
         <p><strong>Expiry Date:</strong>
-          ${esc(formatDate(s.scadenza))}
+          ${esc(formatDate(s.scadenza || s.expiryDate))}
         </p>
 
         <p><strong>Expiry Status:</strong>
@@ -1047,6 +1259,8 @@ let courseEditMode = false;
   ======================================================= */
 
   function paymentForm(id) {
+    if (!courseEditMode) return;
+
     const found = findStudent(id);
     if (!found) return;
 
@@ -1086,7 +1300,7 @@ let courseEditMode = false;
             <input name="newExpiry"
                    type="date"
                    class="form-control"
-                   value="${esc(student.scadenza || "")}"
+                   value="${esc(student.scadenza || student.expiryDate || "")}"
                    required>
           </div>
 
@@ -1101,6 +1315,8 @@ let courseEditMode = false;
 
   function savePayment(event) {
     event.preventDefault();
+
+    if (!courseEditMode) return;
 
     const form = event.target;
     if (form.id !== "coursePaymentForm") return;
@@ -1134,7 +1350,7 @@ let courseEditMode = false;
       id: uid(),
       amount,
       paymentDate,
-      oldExpiry: student.scadenza || "",
+      oldExpiry: student.scadenza || student.expiryDate || "",
       newExpiry,
       createdAt: new Date().toISOString()
     });
@@ -1237,19 +1453,19 @@ let courseEditMode = false;
 
     const results = [];
 
-    for (const list of course().lists) {
-      if (list.name.toLowerCase().includes(query)) {
+    for (const list of course()?.lists || []) {
+      if (String(list.name || "").toLowerCase().includes(query)) {
         results.push({
           type: "list",
           id: list.id,
           title: list.name,
-          subtitle: `${list.people.length} students`
+          subtitle: `${(list.people || []).length} students`
         });
       }
 
       for (const student of list.people || []) {
         const name =
-          `${student.nome} ${student.cognome}`.toLowerCase();
+          `${student.nome || ""} ${student.cognome || ""}`.toLowerCase();
 
         if (name.includes(query)) {
           results.push({
@@ -1266,7 +1482,7 @@ let courseEditMode = false;
     output.innerHTML = results.length
       ? results.map(item => `
           <button type="button"
-                  class="btn btn-light text-start w-100 mb-2"
+                  class="global-result text-start w-100"
                   data-action="${
                     item.type === "list"
                       ? "open-list"
@@ -1286,7 +1502,7 @@ let courseEditMode = false;
   }
 
   /* =======================================================
-     EVENTS
+     EVENT HANDLERS
   ======================================================= */
 
   function setupEvents() {
@@ -1350,7 +1566,7 @@ let courseEditMode = false;
         ).forEach(button => {
           button.classList.toggle(
             "active",
-            button === filterButton
+            button.dataset.filter === activeFilter
           );
         });
 
@@ -1368,28 +1584,97 @@ let courseEditMode = false;
         if (typeof window.goHome === "function") {
           window.goHome();
         }
+        return;
       }
 
-      if (action === "back-lists") backToLists();
-      if (action === "open-list") openList(id);
-      if (action === "rename-list") renameList(id);
-      if (action === "delete-list") deleteList(id);
+      if (action === "back-lists") {
+        backToLists();
+        return;
+      }
 
-      if (action === "add-student") studentForm();
+      if (action === "open-list") {
+        openList(id, false);
+        return;
+      }
+
+      if (action === "edit-list") {
+        openList(id, true);
+        return;
+      }
+
+      if (action === "toggle-edit") {
+        courseEditMode = !courseEditMode;
+        renderStudents();
+        return;
+      }
+
+      if (action === "rename-list") {
+        renameList(id);
+        return;
+      }
+
+      if (action === "delete-list") {
+        deleteList(id);
+        return;
+      }
+
+      // Prevent changes when the list is in View Mode.
+      if (
+        !courseEditMode &&
+        [
+          "add-student",
+          "edit-student",
+          "delete-student",
+          "payment"
+        ].includes(action)
+      ) {
+        return;
+      }
+
+      if (action === "add-student") {
+        studentForm();
+        return;
+      }
+
       if (action === "edit-student") {
         const found = findStudent(id);
         if (found) studentForm(found.student);
+        return;
       }
 
-      if (action === "delete-student") deleteStudent(id);
-      if (action === "view-student") viewStudent(id);
-      if (action === "payment") paymentForm(id);
-      if (action === "history") showHistory(id);
-      if (action === "save-fee") saveFee();
+      if (action === "delete-student") {
+        deleteStudent(id);
+        return;
+      }
+
+      if (action === "view-student") {
+        viewStudent(id);
+        return;
+      }
+
+      if (action === "payment") {
+        paymentForm(id);
+        return;
+      }
+
+      if (action === "history") {
+        showHistory(id);
+        return;
+      }
+
+      if (action === "save-fee") {
+        saveFee();
+        return;
+      }
 
       if (action === "open-search-student") {
-        openList(button.dataset.listId);
-        setTimeout(() => viewStudent(id), 100);
+        openList(button.dataset.listId, false);
+
+        setTimeout(() => {
+          viewStudent(id);
+        }, 100);
+
+        return;
       }
     });
   }
@@ -1409,6 +1694,7 @@ let courseEditMode = false;
     $("courseScreen")?.classList.remove("d-none");
 
     activeListId = null;
+    courseEditMode = false;
 
     $("courseDashboard")?.classList.remove("d-none");
     $("courseListPage")?.classList.add("d-none");
@@ -1443,7 +1729,7 @@ let courseEditMode = false;
     };
   }
 
-  // Keep the COURSE screen updated when Firebase sends new data.
+  // Keep COURSE updated when Firebase sends new data.
   const originalReplaceDatabase = window.replaceAppDatabase;
 
   if (typeof originalReplaceDatabase === "function") {
