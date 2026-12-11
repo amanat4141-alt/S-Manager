@@ -11,6 +11,47 @@ const uid = () =>
   Math.random().toString(36).slice(2, 8);
 
 // এখন database লোড হবে।
+
+/* DATABASE LOAD */
+
+function loadDatabase() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved) {
+      return normalizeData(JSON.parse(saved));
+    }
+
+    return normalizeData({});
+  } catch (error) {
+    console.error("Database load error:", error);
+
+    return normalizeData({});
+  }
+}
+
+/* DATABASE SAVE */
+
+function saveDatabase() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(database)
+    );
+
+    if (typeof window.cloudSaveHandler === "function") {
+      window.cloudSaveHandler(database);
+    }
+  } catch (error) {
+    console.error("Database save error:", error);
+    alert("Could not save data. Please check your device storage.");
+  }
+}
+
+
+
+
+
 let database = loadDatabase();
 
 let currentDepartment = null;
