@@ -1236,6 +1236,164 @@ textarea:focus-visible {
   box-shadow: 0 0 0 3px rgba(240, 164, 60, .13);
 }
 
+
+
+
+
+
+/* COURSE - CPIA / UNIDA STYLE */
+
+#courseScreen .course-panel {
+  background: #fff;
+  border: 1px solid #e8ebf2;
+  border-radius: 15px;
+  padding: 20px;
+  box-shadow: 0 4px 16px rgba(30,40,70,.04);
+}
+
+#courseScreen .course-stat {
+  background: #fff;
+  border: 1px solid #e8ebf2;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 4px 16px rgba(30,40,70,.04);
+}
+
+#courseScreen .course-list-card {
+  background: #fff;
+  border: 1px solid #e8ebf2;
+  border-radius: 14px;
+  padding: 18px;
+  height: 100%;
+  transition: .2s;
+}
+
+#courseScreen .course-list-card:hover {
+  border-color: #b8c5ed;
+  box-shadow: 0 5px 18px rgba(30,40,70,.08);
+}
+
+#courseScreen .course-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e5e9f1;
+  border-radius: 12px;
+}
+
+#courseScreen .course-table {
+  min-width: 850px;
+  width: 100%;
+  margin: 0;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+#courseScreen .course-table thead th {
+  background: #f1f4fa;
+  color: #39445a;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 14px 12px;
+  border-bottom: 2px solid #dfe4ee;
+}
+
+#courseScreen .course-table tbody td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 13px;
+}
+
+#courseScreen .course-table tbody tr:nth-child(even) {
+  background: #f9faff;
+}
+
+#courseScreen .course-table tbody tr:hover {
+  background: #f0f5ff;
+}
+
+#courseScreen .course-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+#courseScreen .course-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#courseScreen .course-paid {
+  color: #087443;
+  background: #d8f6e7;
+}
+
+#courseScreen .course-unpaid,
+#courseScreen .course-expired {
+  color: #b42318;
+  background: #fee4e2;
+}
+
+#courseScreen .course-today {
+  color: #b42318;
+  background: #fee4e2;
+}
+
+#courseScreen .course-action-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+#courseScreen .course-action-row .btn {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+
+#courseScreen .course-mode-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#courseScreen .course-view-mode {
+  color: #2456a6;
+  background: #e7f0ff;
+}
+
+#courseScreen .course-edit-mode {
+  color: #087443;
+  background: #d8f6e7;
+}
+
+#courseScreen .course-filter.active {
+  background: #6254dc;
+  color: #fff;
+  border-color: #6254dc;
+}
+
+@media(max-width:576px) {
+  #courseScreen .course-panel {
+    padding: 14px;
+  }
+
+  #courseScreen .course-stat {
+    padding: 13px;
+  }
+
+  #courseScreen .course-table {
+    min-width: 800px;
+  }
+}
+
+
+
+
+
 /* -------------------------
    19. TABLE ACTION BUTTONS
 ------------------------- */
