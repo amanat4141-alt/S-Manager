@@ -1,528 +1,561 @@
-/* =========================================================
-   COURSE DATABASE BRIDGE
-   Uses the same local database and Firebase document.
-========================================================= */
+
+"use strict";
+
+/*
+  COURSE DATABASE BRIDGE
+  CPIA এবং UNIDA-র ডেটা অপরিবর্তিত রাখা হবে।
+*/
 
 const STORAGE_KEY = "certificate_manager_desktop_v7";
 
+const uid = () =>
+  Date.now().toString(36) +
+  Math.random().toString(36).slice(2, 8);
+
 let database = loadCourseDatabase();
-let activeTab = "all";
+
+let selectedStudentId = null;
+let studentFilter = "all";
 
 function loadCourseDatabase() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
 
-    return {
-      ...saved,
-      cpia: saved.cpia || { lists: [], references: [] },
-      unida: saved.unida || { lists: [], references: [] },
-      course: saved.course || { lists: [], references: [] }
-    };
+    if (saved && saved.cpia && saved.unida) {
+      return {
+        ...saved,
+        cpia: saved.cpia,
+        unida: saved.unida,
+        course: normalizeCourse(saved.course)
+      };
+    }
   } catch (error) {
-    console.error("Database loading error:", error);
-
-    return {
-      cpia: { lists: [], references: [] },
-      unida: { lists: [], references: [] },
-      course: { lists: [], references: [] }
-    };
+    console.error("Database read error:", error);
   }
+
+  return {
+    cpia: { lists: [], references: [] },
+    unida: { lists: [], references: [] },
+    course: normalizeCourse({})
+  };
 }
 
-function ensureCourseList() {
-  if (!database.course) {
-    database.course = { lists: [], references: [] };
-  }
+function normalizeCourse(source) {
+  source = source && typeof source === "object" ? source : {};
 
-  if (!Array.isArray(database.course.lists)) {
-    database.course.lists = [];
-  }
+  const course = {
+    ...source,
+    lists: Array.isArray(source.lists) ? source.lists : [],
+    references: Array.isArray(source.references) ? source.references : [],
+    monthlyFee: Number.isFinite(Number(source.monthlyFee))
+      ? Number(source.monthlyFee)
+      : 70
+  };
 
-  if (!Array.isArray(database.course.references)) {
-    database.course.references = [];
-  }
+  course.lists = course.lists.map(list => ({
+    ...list,
+    id: list.id || uid(),
+    name: list.name || "COURSE Students",
+    createdAt: list.createdAt || new Date().toISOString(),
+    people: Array.isArray(list.people) ? list.people : []
+  }));
 
-  if (!database.course.lists.length) {
-    database.course.lists.push({
-      id: "course_students",
-      name: "COURSE Students",
-      people: []
-    });
-  }
-
-  database.course.lists.forEach(list => {
-    if (!Array.isArray(list.people)) list.people = [];
-  });
+  return course;
 }
 
-function getStudents() {
-  ensureCourseList();
-
-  const students = [];
-
-  database.course.lists.forEach(list => {
-    list.people.forEach(person => {
-      students.push({
-        ...person,
-        _listId: list.id
-      });
-    });
-  });
-
-  return students;
+function allStudents() {
+  return database.course.lists.flatMap(list =>
+    list.people.map(person => ({
+      ...person,
+      _listId: list.id
+    }))
+  );
 }
 
 function saveCourseDatabase() {
-  ensureCourseList();
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+    if (typeof window.cloudSaveHandler === "function") {
+      window.cloudSaveHandler(database);
+    }
 
-  if (typeof window.cloudSaveHandler === "function") {
-    window.cloudSaveHandler(database);
+    renderDashboard();
+    renderStudents();
+    renderPaymentHistory();
+  } catch (error) {
+    console.error(error);
+    alert("Could not save data. Please check your browser storage.");
   }
 }
 
-/* Firebase uses these same bridge functions. */
+/*
+  Firebase sync bridge.
+  CPIA/UNIDA cloud data is kept as received.
+*/
+
 window.getAppDatabase = function () {
   return database;
 };
 
 window.replaceAppDatabase = function (data) {
-  if (!data || typeof data !== "object") return;
+  if (!data || !data.cpia || !data.unida) {
+    console.error("Invalid cloud database.");
+    return;
+  }
 
   database = {
     ...data,
-    cpia: data.cpia || { lists: [], references: [] },
-    unida: data.unida || { lists: [], references: [] },
-    course: data.course || { lists: [], references: [] }
+    cpia: data.cpia,
+    unida: data.unida,
+    course: normalizeCourse(data.course)
   };
 
-  ensureCourseList();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+
+  renderDashboard();
   renderStudents();
-  updateDashboard();
+  renderPaymentHistory();
 };
 
 window.setCloudSaveHandler = function (handler) {
   window.cloudSaveHandler = handler;
 };
 
-ensureCourseList();
+/* DATE HELPERS */
 
-/* =========================================================
-   HELPERS
-========================================================= */
-
-const $ = id => document.getElementById(id);
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
-
-function todayString() {
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+function todayISO() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
 }
 
-function daysUntil(dateString) {
-  if (!dateString) return null;
+function dateDifference(dateValue) {
+  if (!dateValue) return null;
 
-  const parts = dateString.split("-").map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const date = new Date(dateValue + "T00:00:00");
+  if (Number.isNaN(date.getTime())) return null;
 
-  const expiry = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-  const today = new Date();
-  const current = Date.UTC(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  );
+  const today = new Date(todayISO() + "T00:00:00");
 
-  return Math.round((expiry - current) / 86400000);
+  return Math.round((date - today) / 86400000);
 }
 
-function formatDate(dateString) {
-  if (!dateString) return "—";
-
-  const parts = dateString.split("-");
-  if (parts.length !== 3) return dateString;
-
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function getExpiryInfo(student) {
-  const days = daysUntil(student.scadenza);
+function expiryInfo(student) {
+  const days = dateDifference(student.scadenza);
 
   if (days === null) {
-    return {
-      text: "Scadenza non impostata",
-      className: "bg-secondary"
-    };
+    return { type: "invalid", label: "No date", days: null };
   }
 
   if (days < 0) {
     return {
-      text: `Scaduta da ${Math.abs(days)} gg`,
-      className: "bg-danger"
+      type: "expired",
+      label: `Scaduta da ${Math.abs(days)} gg`,
+      days
     };
   }
 
   if (days === 0) {
-    return {
-      text: "Scade oggi",
-      className: "bg-success"
-    };
+    return { type: "today", label: "Scade oggi", days };
   }
 
   return {
-    text: `Tra ${days} gg`,
-    className: "bg-success"
+    type: "upcoming",
+    label: `Tra ${days} gg`,
+    days
   };
 }
 
-function findStudent(studentId) {
-  ensureCourseList();
+function formatItalianDate(value) {
+  if (!value) return "—";
 
+  const parts = value.split("-");
+  if (parts.length !== 3) return value;
+
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function euro(value) {
+  return "€" + Number(value || 0).toFixed(2);
+}
+
+function escapeCourseHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[char]));
+}
+
+/* STUDENT STORAGE */
+
+function ensureStudentList() {
+  if (!database.course.lists.length) {
+    database.course.lists.push({
+      id: uid(),
+      name: "COURSE Students",
+      createdAt: new Date().toISOString(),
+      people: []
+    });
+  }
+
+  return database.course.lists[0];
+}
+
+function findStudent(id) {
   for (const list of database.course.lists) {
-    const person = list.people.find(p => p.id === studentId);
-
-    if (person) {
-      return { person, list };
-    }
+    const student = list.people.find(person => person.id === id);
+    if (student) return { student, list };
   }
 
   return null;
 }
 
-function getMonthlyFee() {
-  const fee = Number(database.course.monthlyFee);
-  return Number.isFinite(fee) && fee >= 0 ? fee : 70;
+/* ADD STUDENT */
+
+function addStudent(event) {
+  event.preventDefault();
+
+  const form = document.getElementById("studentForm");
+  if (!form.reportValidity()) return;
+
+  const data = Object.fromEntries(new FormData(form).entries());
+
+  const nome = data.nome.trim();
+  const cognome = data.cognome.trim();
+  const scadenza = data.scadenza;
+
+  if (!nome || !cognome || !scadenza) return;
+
+  const list = ensureStudentList();
+
+  list.people.push({
+    id: uid(),
+    nome,
+    cognome,
+    scadenza,
+    coursePaid: data.paid === "true",
+    paymentHistory: [],
+    createdAt: new Date().toISOString()
+  });
+
+  form.reset();
+
+  saveCourseDatabase();
 }
 
-/* =========================================================
-   DASHBOARD
-========================================================= */
+/* DASHBOARD */
 
-function updateDashboard() {
-  const students = getStudents();
+function renderDashboard() {
+  const students = allStudents();
 
-  const unpaid = students.filter(student => student.coursePaid !== true);
   const paid = students.filter(student => student.coursePaid === true);
+  const unpaid = students.filter(student => student.coursePaid !== true);
 
-  const fee = getMonthlyFee();
+  const fee = Number(database.course.monthlyFee || 0);
 
-  $("unpaidCount").textContent = unpaid.length;
-  $("unpaidAmount").textContent = `€${(unpaid.length * fee).toFixed(2)}`;
-  $("paidCount").textContent = paid.length;
-  $("monthlyFee").value = fee;
+  document.getElementById("totalStudents").textContent = students.length;
+  document.getElementById("paidStudents").textContent = paid.length;
+  document.getElementById("unpaidStudents").textContent = unpaid.length;
+  document.getElementById("totalDue").textContent =
+    euro(unpaid.length * fee);
+
+  document.getElementById("monthlyFee").value = fee;
 }
 
-function saveFee() {
-  const fee = Number($("monthlyFee").value);
+function saveMonthlyFee() {
+  const input = document.getElementById("monthlyFee");
+  const fee = Number(input.value);
 
   if (!Number.isFinite(fee) || fee < 0) {
-    alert("Inserisci una quota valida.");
+    alert("Please enter a valid monthly fee.");
     return;
   }
 
   database.course.monthlyFee = fee;
-  saveCourseDatabase();
-  updateDashboard();
 
-  alert("Quota mensile aggiornata.");
+  saveCourseDatabase();
+  alert("Monthly fee updated.");
 }
 
-/* =========================================================
-   TABS AND STUDENT LIST
-========================================================= */
+/* STUDENT FILTER */
 
-function changeTab(tab, button) {
-  activeTab = tab;
+function setStudentFilter(filter, button) {
+  studentFilter = filter;
 
-  document.querySelectorAll(".tabs button").forEach(btn => {
-    btn.classList.remove("active");
-  });
-
-  if (button) button.classList.add("active");
+  document.querySelectorAll("#studentFilters .filter-btn")
+    .forEach(item => item.classList.toggle("active", item === button));
 
   renderStudents();
 }
 
-function studentMatchesTab(student) {
-  const days = daysUntil(student.scadenza);
+function studentMatchesFilter(student) {
+  const expiry = expiryInfo(student);
 
-  if (activeTab === "expired") {
-    return days !== null && days < 0;
+  switch (studentFilter) {
+    case "expired":
+      return expiry.type === "expired";
+
+    case "upcoming":
+      return expiry.type === "upcoming" || expiry.type === "today";
+
+    case "paid":
+      return student.coursePaid === true;
+
+    case "unpaid":
+      return student.coursePaid !== true;
+
+    default:
+      return true;
   }
-
-  if (activeTab === "upcoming") {
-    return days !== null && days >= 0;
-  }
-
-  if (activeTab === "paid") {
-    return student.coursePaid === true;
-  }
-
-  if (activeTab === "unpaid") {
-    return student.coursePaid !== true;
-  }
-
-  return true;
 }
+
+/* RENDER STUDENTS */
 
 function renderStudents() {
-  const container = $("studentList");
-  if (!container) return;
+  const body = document.getElementById("studentTableBody");
+  if (!body) return;
 
-  const search = ($("searchStudent")?.value || "").trim().toLowerCase();
+  const query = document.getElementById("studentSearch").value
+    .trim().toLowerCase();
 
-  const students = getStudents().filter(student => {
-    const fullName = `${student.nome || ""} ${student.cognome || ""}`.toLowerCase();
+  const students = allStudents().filter(student => {
+    const name = `${student.cognome || ""} ${student.nome || ""}`.toLowerCase();
 
-    return studentMatchesTab(student) && fullName.includes(search);
+    return name.includes(query) && studentMatchesFilter(student);
   });
 
-  container.innerHTML = "";
+  document.getElementById("studentCount").textContent =
+    `${students.length} studenti`;
 
-  $("emptyMessage").classList.toggle("d-none", students.length !== 0);
+  document.getElementById("studentEmpty")
+    .classList.toggle("d-none", students.length > 0);
 
-  students.forEach(student => {
-    const expiry = getExpiryInfo(student);
-    const days = daysUntil(student.scadenza);
+  body.innerHTML = students.length
+    ? students.map(student => {
+        const expiry = expiryInfo(student);
 
-    let cardClass = "";
+        let expiryClass = "text-success";
+        if (expiry.type === "expired") expiryClass = "text-danger fw-bold";
+        if (expiry.type === "today") expiryClass = "text-warning fw-bold";
 
-    if (days !== null && days < 0) {
-      cardClass = "expired";
-    } else if (student.coursePaid === true) {
-      cardClass = "paid";
-    } else {
-      cardClass = "upcoming";
-    }
+        const paidLabel = student.coursePaid
+          ? '<span class="badge text-bg-success">Pagato</span>'
+          : '<span class="badge text-bg-warning">Da pagare</span>';
 
-    const paymentLabel = student.coursePaid === true
-      ? '<span class="badge bg-primary">Pagato</span>'
-      : '<span class="badge bg-warning text-dark">Da pagare</span>';
+        return `
+          <tr>
+            <td>
+              <strong>${escapeCourseHTML(student.cognome)} ${escapeCourseHTML(student.nome)}</strong>
+            </td>
 
-    const card = document.createElement("div");
-    card.className = `student ${cardClass}`;
+            <td>${formatItalianDate(student.scadenza)}</td>
 
-    card.innerHTML = `
-      <div class="d-flex justify-content-between flex-wrap gap-2">
-        <div>
-          <h6 class="mb-1">${escapeHTML(student.nome)} ${escapeHTML(student.cognome)}</h6>
-          <div class="small text-muted">Scadenza: ${formatDate(student.scadenza)}</div>
-          <div class="mt-2">
-            <span class="badge ${expiry.className} badge-status">${expiry.text}</span>
-            ${paymentLabel}
-          </div>
-        </div>
+            <td>
+              <span class="${expiryClass}">
+                ${escapeCourseHTML(expiry.label)}
+              </span>
+            </td>
 
-        <div class="d-flex flex-wrap gap-1 align-items-center">
-          <button class="btn btn-sm btn-outline-primary"
-            onclick="editStudent('${student.id}')">
-            <i class="bi bi-pencil"></i> Edit
-          </button>
+            <td>${paidLabel}</td>
 
-          <button class="btn btn-sm btn-outline-danger"
-            onclick="deleteStudent('${student.id}')">
-            <i class="bi bi-trash"></i> Delete
-          </button>
+            <td>
+              <div class="action-group">
+                <button class="action-btn action-edit"
+                  title="Edit"
+                  onclick="editStudent('${student.id}')">
+                  <i class="bi bi-pencil"></i>
+                </button>
 
-          <button class="btn btn-sm btn-success"
-            onclick="openPayment('${student.id}')">
-            <i class="bi bi-cash"></i> Payment Record
-          </button>
-        </div>
-      </div>
-    `;
+                <button class="action-btn action-done"
+                  title="Payment Record"
+                  onclick="openPayment('${student.id}')">
+                  <i class="bi bi-cash-coin"></i>
+                </button>
 
-    container.appendChild(card);
-  });
-
-  updateDashboard();
+                <button class="action-btn action-delete"
+                  title="Delete"
+                  onclick="deleteStudent('${student.id}')">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("")
+    : "";
 }
 
-/* =========================================================
-   ADD / EDIT STUDENT
-========================================================= */
+/* EDIT STUDENT */
 
-function openStudentForm() {
-  $("studentModalTitle").textContent = "Nuovo studente";
-  $("studentId").value = "";
-  $("studentName").value = "";
-  $("studentSurname").value = "";
-  $("studentExpiry").value = "";
+function editStudent(id) {
+  const found = findStudent(id);
+  if (!found) return;
 
-  bootstrap.Modal.getOrCreateInstance($("studentModal")).show();
+  const form = document.getElementById("editStudentForm");
+
+  form.elements.id.value = found.student.id;
+  form.elements.nome.value = found.student.nome || "";
+  form.elements.cognome.value = found.student.cognome || "";
+  form.elements.scadenza.value = found.student.scadenza || "";
+
+  bootstrap.Modal.getOrCreateInstance(
+    document.getElementById("editStudentModal")
+  ).show();
 }
 
-function editStudent(studentId) {
-  const result = findStudent(studentId);
-  if (!result) return;
+function saveStudentEdit() {
+  const form = document.getElementById("editStudentForm");
 
-  const student = result.person;
+  if (!form.reportValidity()) return;
 
-  $("studentModalTitle").textContent = "Modifica studente";
-  $("studentId").value = student.id;
-  $("studentName").value = student.nome || "";
-  $("studentSurname").value = student.cognome || "";
-  $("studentExpiry").value = student.scadenza || "";
+  const found = findStudent(form.elements.id.value);
+  if (!found) return;
 
-  bootstrap.Modal.getOrCreateInstance($("studentModal")).show();
+  found.student.nome = form.elements.nome.value.trim();
+  found.student.cognome = form.elements.cognome.value.trim();
+  found.student.scadenza = form.elements.scadenza.value;
+
+  bootstrap.Modal.getOrCreateInstance(
+    document.getElementById("editStudentModal")
+  ).hide();
+
+  saveCourseDatabase();
 }
 
-function saveStudent() {
-  const id = $("studentId").value;
-  const nome = $("studentName").value.trim();
-  const cognome = $("studentSurname").value.trim();
-  const scadenza = $("studentExpiry").value;
+/* DELETE STUDENT */
 
-  if (!nome || !cognome || !scadenza) {
-    alert("Compila Nome, Cognome e Scadenza.");
+function deleteStudent(id) {
+  const found = findStudent(id);
+  if (!found) return;
+
+  const name = `${found.student.cognome} ${found.student.nome}`;
+
+  if (!confirm(`Delete ${name}? This cannot be undone.`)) return;
+
+  found.list.people = found.list.people.filter(person => person.id !== id);
+
+  saveCourseDatabase();
+}
+
+/* PAYMENT RECORD */
+
+function openPayment(id) {
+  const found = findStudent(id);
+  if (!found) return;
+
+  selectedStudentId = id;
+
+  const student = found.student;
+
+  document.getElementById("paymentStudentName").textContent =
+    `${student.cognome} ${student.nome}`;
+
+  document.getElementById("paymentAmount").value =
+    database.course.monthlyFee || 70;
+
+  document.getElementById("paymentDate").value = todayISO();
+
+  document.getElementById("newScadenza").value =
+    student.scadenza || "";
+
+  bootstrap.Modal.getOrCreateInstance(
+    document.getElementById("paymentModal")
+  ).show();
+}
+
+function confirmPayment() {
+  const found = findStudent(selectedStudentId);
+  if (!found) return;
+
+  const amount = Number(document.getElementById("paymentAmount").value);
+  const paymentDate = document.getElementById("paymentDate").value;
+  const newScadenza = document.getElementById("newScadenza").value;
+
+  if (!Number.isFinite(amount) || amount < 0) {
+    alert("Enter a valid payment amount.");
     return;
   }
 
-  if (id) {
-    const result = findStudent(id);
-
-    if (result) {
-      result.person.nome = nome;
-      result.person.cognome = cognome;
-      result.person.scadenza = scadenza;
-    }
-  } else {
-    ensureCourseList();
-
-    const targetList = database.course.lists[0];
-
-    targetList.people.push({
-      id: "course_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-      nome,
-      cognome,
-      scadenza,
-      coursePaid: false,
-      paymentHistory: []
-    });
-  }
-
-  saveCourseDatabase();
-  bootstrap.Modal.getOrCreateInstance($("studentModal")).hide();
-  renderStudents();
-}
-
-function deleteStudent(studentId) {
-  const result = findStudent(studentId);
-  if (!result) return;
-
-  const confirmed = confirm(
-    `Vuoi eliminare ${result.person.nome} ${result.person.cognome}?`
-  );
-
-  if (!confirmed) return;
-
-  result.list.people = result.list.people.filter(
-    person => person.id !== studentId
-  );
-
-  saveCourseDatabase();
-  renderStudents();
-}
-
-/* =========================================================
-   PAYMENT RECORD
-========================================================= */
-
-function openPayment(studentId) {
-  const result = findStudent(studentId);
-  if (!result) return;
-
-  const student = result.person;
-
-  $("paymentStudentId").value = studentId;
-  $("paymentStudentName").textContent =
-    `${student.nome} ${student.cognome}`;
-
-  $("paymentAmount").value = getMonthlyFee();
-  $("paymentDate").value = todayString();
-  $("paymentExpiry").value = student.scadenza || "";
-
-  const history = Array.isArray(student.paymentHistory)
-    ? student.paymentHistory
-    : [];
-
-  $("paymentHistory").innerHTML = history.length
-    ? history.slice().reverse().map(payment => `
-        <div class="border-bottom py-2">
-          ${formatDate(payment.date)} — €${Number(payment.amount).toFixed(2)}
-          <br><span class="text-muted">Nuova scadenza: ${formatDate(payment.expiry)}</span>
-        </div>
-      `).join("")
-    : '<span class="text-muted">Nessun pagamento registrato.</span>';
-
-  bootstrap.Modal.getOrCreateInstance($("paymentModal")).show();
-}
-
-function recordPayment() {
-  const studentId = $("paymentStudentId").value;
-  const result = findStudent(studentId);
-
-  if (!result) return;
-
-  const amount = Number($("paymentAmount").value);
-  const date = $("paymentDate").value;
-  const newExpiry = $("paymentExpiry").value;
-
-  if (!Number.isFinite(amount) || amount <= 0 || !date || !newExpiry) {
-    alert("Inserisci importo, data pagamento e nuova scadenza.");
+  if (!paymentDate || !newScadenza) {
+    alert("Please enter payment date and new Scadenza.");
     return;
   }
 
-  const student = result.person;
+  const student = found.student;
 
   if (!Array.isArray(student.paymentHistory)) {
     student.paymentHistory = [];
   }
 
-  student.paymentHistory.push({
+  student.paymentHistory.unshift({
+    id: uid(),
     amount,
-    date,
-    expiry: newExpiry
+    paymentDate,
+    oldScadenza: student.scadenza || "",
+    newScadenza,
+    createdAt: new Date().toISOString()
   });
 
-  student.scadenza = newExpiry;
   student.coursePaid = true;
+  student.scadenza = newScadenza;
+
+  bootstrap.Modal.getOrCreateInstance(
+    document.getElementById("paymentModal")
+  ).hide();
+
+  selectedStudentId = null;
 
   saveCourseDatabase();
-
-  bootstrap.Modal.getOrCreateInstance($("paymentModal")).hide();
-  renderStudents();
-
-  alert("Pagamento registrato correttamente.");
 }
 
-/* =========================================================
-   INITIAL DISPLAY
-========================================================= */
+/* PAYMENT HISTORY */
+
+function renderPaymentHistory() {
+  const box = document.getElementById("paymentHistory");
+  if (!box) return;
+
+  const records = [];
+
+  allStudents().forEach(student => {
+    (student.paymentHistory || []).forEach(payment => {
+      records.push({
+        ...payment,
+        studentName: `${student.cognome || ""} ${student.nome || ""}`.trim()
+      });
+    });
+  });
+
+  records.sort((a, b) =>
+    String(b.paymentDate || "").localeCompare(String(a.paymentDate || ""))
+  );
+
+  box.innerHTML = records.length
+    ? records.map(record => `
+        <div class="reference-row">
+          <div>
+            <strong>${escapeCourseHTML(record.studentName)}</strong>
+            <small class="d-block text-secondary">
+              ${formatItalianDate(record.paymentDate)}
+              · New Scadenza: ${formatItalianDate(record.newScadenza)}
+            </small>
+          </div>
+          <strong class="text-success">${euro(record.amount)}</strong>
+        </div>
+      `).join("")
+    : '<div class="empty-state"><p>No payment records yet.</p></div>';
+}
+
+/* INITIAL PAGE */
 
 document.addEventListener("DOMContentLoaded", () => {
-  ensureCourseList();
-
-  if (!database.course.monthlyFee) {
-    database.course.monthlyFee = 70;
-    saveCourseDatabase();
-  }
-
+  renderDashboard();
   renderStudents();
-  updateDashboard();
+  renderPaymentHistory();
 });
