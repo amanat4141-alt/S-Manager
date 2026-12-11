@@ -60,98 +60,72 @@ function statusClass(status) {
 
 function normalizeData(data) {
   const result = {
-    cpia: { lists: [], references: [] },
-    unida: { lists: [], references: [] },
-    course: { lists: [], references: [] }
+    ...(data && typeof data === "object" ? data : {}),
+    cpia: {},
+    unida: {},
+    course: {}
   };
 
   DEPARTMENTS.forEach(type => {
-    const source = data?.[type] || {};
+    const source = data?.[type] && typeof data[type] === "object"
+      ? data[type]
+      : {};
 
-    result[type].lists = (
-      Array.isArray(source.lists) ? source.lists : []
-    ).map(list => ({
-      ...list,
-      id: list.id || uid(),
-      name: list.name || "Unnamed List",
-      createdAt: list.createdAt || new Date().toISOString(),
-      people: (
-        Array.isArray(list.people) ? list.people : []
-      ).map(p => ({
-        ...p,
-        id: p.id || uid(),
-        nome: p.nome || "",
-        cognome: p.cognome || "",
-        luogo: p.luogo || "",
-        data: p.data || "",
-        sesso: p.sesso || "",
-        number: p.number || "",
-        reference: p.reference || "",
-        status: normalizeStatus(p.status)
-      }))
-    }));
+    result[type] = {
+      ...source,
+      lists: (
+        Array.isArray(source.lists) ? source.lists : []
+      ).map(list => ({
+        ...list,
+        id: list.id || uid(),
+        name: list.name || "Unnamed List",
+        createdAt: list.createdAt || new Date().toISOString(),
+        people: (
+          Array.isArray(list.people) ? list.people : []
+        ).map(p => ({
+          ...p,
+          id: p.id || uid(),
+          nome: p.nome || "",
+          cognome: p.cognome || "",
+          luogo: p.luogo || "",
+          data: p.data || "",
+          sesso: p.sesso || "",
+          number: p.number || "",
+          reference: p.reference || "",
+          status: normalizeStatus(p.status),
 
-    const refs = Array.isArray(source.references)
-      ? source.references
-      : [];
+          // COURSE-এর তথ্যও অক্ষত থাকবে
+          scadenza: p.scadenza || p.expiryDate || "",
+          expiryDate: p.expiryDate || p.scadenza || "",
+          coursePaid: Boolean(p.coursePaid),
+          paymentHistory: Array.isArray(p.paymentHistory)
+            ? p.paymentHistory
+            : []
+        }))
+      })),
 
-    result[type].references = refs.map(r =>
-      typeof r === "string"
-        ? { id: uid(), name: r.trim() }
-        : { id: r.id || uid(), name: String(r.name || "").trim() }
-    ).filter(r => r.name);
+      references: (
+        Array.isArray(source.references) ? source.references : []
+      ).map(r =>
+        typeof r === "string"
+          ? { id: uid(), name: r.trim() }
+          : {
+              ...r,
+              id: r.id || uid(),
+              name: String(r.name || "").trim()
+            }
+      ).filter(r => r.name)
+    };
+
+    // COURSE-এর মাসিক ফি
+    if (type === "course") {
+      const fee = Number(source.monthlyFee);
+      result.course.monthlyFee =
+        Number.isFinite(fee) && fee > 0 ? fee : 70;
+    }
   });
 
   return result;
-}
-
-function loadDatabase() {
-  const oldKeys = [
-    "certificate_manager_desktop_v6",
-    "certificate_manager_bootstrap_v5",
-    "certificate_manager_bootstrap_v4",
-    "certificate_manager_separate_modes_v3",
-    "certificate_manager_final_v2"
-  ];
-
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-
-    if (saved?.cpia && saved?.unida) {
-      return normalizeData(saved);
-    }
-  } catch (e) {
-    console.warn("Could not read saved data:", e);
-  }
-
-  for (const key of oldKeys) {
-    try {
-      const old = JSON.parse(localStorage.getItem(key));
-
-      if (old?.cpia?.lists && old?.unida?.lists) {
-        const migrated = normalizeData(old);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
-      }
-    } catch (e) {
-      console.warn("Could not migrate old data:", e);
-    }
-  }
-
-  return normalizeData({});
-}
-
-function saveDatabase() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
-
-    if (typeof window.cloudSaveHandler === "function") {
-      window.cloudSaveHandler(database);
-    }
-  } catch (e) {
-    alert("Data could not be saved. Your browser storage may be full.");
-    console.error(e);
-  }
 }
 
 /* HELPERS */
