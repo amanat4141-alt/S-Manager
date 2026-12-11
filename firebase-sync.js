@@ -105,13 +105,16 @@ function setSyncStatus(message, type = "") {
    SCREEN CONTROL
 ========================================================= */
 
+
 function showLoginScreen() {
   if (authScreen) {
     authScreen.classList.remove("d-none");
+    authScreen.style.display = "block";
   }
 
   if (appWorkspace) {
     appWorkspace.classList.add("d-none");
+    appWorkspace.style.display = "none";
   }
 
   if (accountEmail) {
@@ -128,10 +131,12 @@ function showLoginScreen() {
 function showAppScreen(user) {
   if (authScreen) {
     authScreen.classList.add("d-none");
+    authScreen.style.display = "none";
   }
 
   if (appWorkspace) {
     appWorkspace.classList.remove("d-none");
+    appWorkspace.style.display = "block";
   }
 
   if (accountEmail) {
@@ -142,6 +147,7 @@ function showAppScreen(user) {
     logoutButton.classList.remove("d-none");
   }
 }
+
 
 /* =========================================================
    FRIENDLY ERROR MESSAGES
