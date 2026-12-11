@@ -13,6 +13,8 @@
   let activeListId = null;
   let activeFilter = "all";
   let searchText = "";
+let courseEditMode = false;
+   
 
   const $ = id => document.getElementById(id);
 
