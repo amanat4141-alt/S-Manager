@@ -180,7 +180,7 @@
 
       <!-- COURSE DEPARTMENT -->
       <div class="col-md-6">
-        <button class="department-card unida-card w-100" onclick="openDepartment('course')">
+        <button class="department-card unida-card w-100" onclick="window.location.href='course.html'">
           <span class="department-icon"><i class="bi bi-journal-bookmark-fill"></i></span>
           <span class="department-text">
             <strong>COURSE</strong>
@@ -616,15 +616,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="script.js?v=126"></script>
 
-<script>
-  alert(
-    "Database Bridge Check:\n" +
-    "getAppDatabase: " +
-    typeof window.getAppDatabase + "\n" +
-    "replaceAppDatabase: " +
-    typeof window.replaceAppDatabase
-  );
-</script>
+
 
 <script type="module" src="firebase-sync.js?v=126"></script>
 </body>
