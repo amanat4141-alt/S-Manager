@@ -1,4 +1,11 @@
+
 const STORAGE_KEY = "certificate_manager_desktop_v7";
+
+// IMPORTANT: These must be declared BEFORE loadDatabase().
+const DEPARTMENTS = ["cpia", "unida", "course"];
+
+const uid = () =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 let database = loadDatabase();
 let currentDepartment = null;
@@ -9,13 +16,13 @@ let editingPersonId = null;
 let pendingAction = null;
 let confirmNoAction = null;
 
-const DEPARTMENTS = ["cpia", "unida", "course"];
-
 const $ = id => document.getElementById(id);
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-const departmentData = () => currentDepartment ? database[currentDepartment] : null;
-const currentList = () => departmentData()?.lists.find(l => l.id === selectedListId);
+const departmentData = () =>
+  currentDepartment ? database[currentDepartment] : null;
+
+const currentList = () =>
+  departmentData()?.lists.find(l => l.id === selectedListId);
 
 const STATUS_ORDER = ["joma", "pending", "done"];
 
@@ -57,12 +64,16 @@ function normalizeData(data) {
   DEPARTMENTS.forEach(type => {
     const source = data?.[type] || {};
 
-    result[type].lists = (Array.isArray(source.lists) ? source.lists : []).map(list => ({
+    result[type].lists = (
+      Array.isArray(source.lists) ? source.lists : []
+    ).map(list => ({
       ...list,
       id: list.id || uid(),
       name: list.name || "Unnamed List",
       createdAt: list.createdAt || new Date().toISOString(),
-      people: (Array.isArray(list.people) ? list.people : []).map(p => ({
+      people: (
+        Array.isArray(list.people) ? list.people : []
+      ).map(p => ({
         ...p,
         id: p.id || uid(),
         nome: p.nome || "",
@@ -76,7 +87,9 @@ function normalizeData(data) {
       }))
     }));
 
-    const refs = Array.isArray(source.references) ? source.references : [];
+    const refs = Array.isArray(source.references)
+      ? source.references
+      : [];
 
     result[type].references = refs.map(r =>
       typeof r === "string"
