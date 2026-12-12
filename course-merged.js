@@ -254,22 +254,22 @@
           box-shadow:0 4px 18px rgba(30,40,70,.05);
         }
 
-        /* Dashboard home sticky bar */
         #courseScreen .course-back {
           position:sticky;top:0;z-index:20;
           background:#f6f7fb;padding:8px 0 12px;
         }
 
-        /* List page sticky toolbar */
         #courseScreen .course-list-toolbar {
           position:sticky;top:0;z-index:30;
           display:flex;align-items:center;justify-content:space-between;
           gap:8px;flex-wrap:wrap;background:#f6f7fb;
           padding:10px 0;border-bottom:1px solid #e6eaf0;
         }
+
         #courseScreen .course-list-toolbar .toolbar-actions {
-          display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+          display:flex;gap:6px;align-items:center;
         }
+
         #courseScreen .course-list-toolbar .btn {
           white-space:nowrap;
         }
@@ -359,13 +359,10 @@
           #courseScreen .course-stat strong {font-size:1.35rem;}
           #courseScreen .course-table {min-width:820px;}
           #courseScreen .course-list-toolbar {
-            align-items:flex-start;
+            align-items:center;
           }
           #courseScreen .course-list-toolbar .toolbar-actions {
-            width:100%;
-          }
-          #courseScreen .course-list-toolbar .toolbar-actions .btn {
-            flex:1;
+            margin-left:auto;
           }
         }
       </style>
@@ -501,21 +498,16 @@
           </button>
 
           <div class="toolbar-actions">
-            <button class="btn btn-outline-secondary"
-                    data-action="rename-current-list">
-              <i class="bi bi-pencil"></i> Rename
-            </button>
-
-            <button class="btn btn-outline-primary"
-                    id="courseViewModeButton"
-                    data-action="switch-view">
-              <i class="bi bi-eye"></i> View
-            </button>
-
             <button class="btn btn-primary"
                     id="courseEditModeButton"
                     data-action="toggle-edit">
               <i class="bi bi-pencil-square"></i> Edit
+            </button>
+
+            <button class="btn btn-outline-primary d-none"
+                    id="courseViewModeButton"
+                    data-action="switch-view">
+              <i class="bi bi-eye"></i> View
             </button>
           </div>
         </div>
@@ -523,7 +515,16 @@
         <div class="page-heading list-title-heading mb-3 mt-3">
           <div>
             <span class="eyebrow">COURSE STUDENT LIST</span>
-            <h2 id="courseSelectedListName">Student List</h2>
+
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <h2 id="courseSelectedListName" class="mb-0">Student List</h2>
+
+              <button class="btn btn-sm btn-outline-secondary"
+                      data-action="rename-current-list">
+                <i class="bi bi-pencil"></i> Rename
+              </button>
+            </div>
+
             <p id="courseSelectedListInfo" class="text-secondary mb-0"></p>
           </div>
         </div>
@@ -652,24 +653,31 @@
       return;
     }
 
-    /* বাইরে Rename / View / Edit নেই।
-       কার্ডে চাপলে শুধু View Mode-এ লিস্ট খুলবে। */
     container.innerHTML = c.lists.map(list => `
       <div class="col-md-6 col-xl-4">
-        <div class="list-card h-100"
-             role="button"
-             data-action="open-list"
-             data-id="${esc(list.id)}">
+        <div class="list-card h-100 d-flex align-items-center gap-2">
 
-          <div class="list-card-open">
+          <div class="list-card-open flex-grow-1"
+               role="button"
+               data-action="open-list"
+               data-id="${esc(list.id)}">
+
             <div class="list-card-icon">
               <i class="bi bi-folder-fill"></i>
             </div>
+
             <div class="list-card-text">
               <h5>${esc(list.name)}</h5>
               <small>${(list.people || []).length} Students</small>
             </div>
           </div>
+
+          <button class="btn btn-sm btn-outline-danger"
+                  data-action="delete-list"
+                  data-id="${esc(list.id)}"
+                  title="Delete List">
+            <i class="bi bi-trash"></i>
+          </button>
 
         </div>
       </div>
@@ -885,8 +893,22 @@
     input.value = "";
     save();
 
-    // নতুন লিস্ট তৈরি হলেই সরাসরি লিস্টের ভেতরে যাবে।
-    openList(newList.id, false);
+    openList(newList.id);
+  }
+
+  function deleteList(id) {
+    const list = findList(id);
+    if (!list) return;
+
+    if (!confirm(
+      `Delete "${list.name}" and all its students?`
+    )) return;
+
+    course().lists = course().lists.filter(
+      item => item.id !== id
+    );
+
+    save();
   }
 
   function openList(id) {
@@ -899,8 +921,6 @@
 
     $("courseDashboard").classList.add("d-none");
     $("courseListPage").classList.remove("d-none");
-
-    // লিস্টে ঢুকলে Home বার লুকানো হবে।
     $("courseHomeBar").classList.add("d-none");
 
     $("courseStudentSearch").value = "";
@@ -1289,8 +1309,6 @@
 
     course().monthlyFee = fee;
     save();
-
-    alert("Monthly fee updated.");
   }
 
   /* =======================================================
@@ -1444,7 +1462,13 @@
         return;
       }
 
+      if (action === "delete-list") {
+        deleteList(id);
+        return;
+      }
+
       if (action === "rename-current-list") {
+        if (!activeListId) return;
         renameCurrentList();
         return;
       }
