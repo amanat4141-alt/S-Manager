@@ -2588,3 +2588,207 @@ body {
     padding: 20px 14px;
   }
 }
+
+
+
+
+
+
+
+/* =========================================
+   COURSE FINAL FIX
+   LIST CARDS + STICKY BARS
+   ========================================= */
+
+/* Fix sticky scrolling */
+html,
+body {
+  overflow-x: clip !important;
+}
+
+#appWorkspace,
+.main-container,
+#courseScreen,
+#courseDashboard,
+#courseListPage {
+  overflow: visible !important;
+}
+
+/* COURSE LIST GRID */
+#courseScreen #courseLists.list-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px !important;
+  margin: 0 !important;
+  width: 100%;
+}
+
+/* Remove Bootstrap column width conflict */
+#courseScreen #courseLists > div[class*="col-"] {
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+}
+
+/* COURSE list card design */
+#courseScreen #courseLists .list-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 100px;
+  height: 100%;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e6e1fa;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff, #f3efff);
+  box-shadow: 0 3px 10px rgba(90, 75, 160, .05);
+  transition: .2s ease;
+}
+
+#courseScreen #courseLists .list-card:hover {
+  transform: translateY(-3px);
+  border-color: #c8baf5;
+  box-shadow: 0 8px 22px rgba(90, 75, 160, .12);
+}
+
+#courseScreen #courseLists .list-card-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+#courseScreen #courseLists .list-card-icon {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: #7556d5;
+  background: #e9e2ff;
+  font-size: 20px;
+}
+
+#courseScreen #courseLists .list-card-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#courseScreen #courseLists .list-card-text h5 {
+  margin: 0;
+  color: #303557;
+  font-size: 13px;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+
+#courseScreen #courseLists .list-card-text small {
+  color: #78829c;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+#courseScreen #courseLists .list-card > button {
+  flex-shrink: 0;
+}
+
+/* DASHBOARD HOME STICKY */
+#courseScreen #courseHomeBar {
+  position: sticky !important;
+  top: 76px !important;
+  z-index: 110 !important;
+  background: #f3f5ff !important;
+  padding: 10px 0 12px !important;
+}
+
+/* STUDENT LIST TOOLBAR STICKY */
+#courseScreen .course-list-toolbar {
+  position: sticky !important;
+  top: 76px !important;
+  z-index: 111 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 10px !important;
+  padding: 10px 0 !important;
+  background: #f3f5ff !important;
+  border-bottom: 1px solid #e6eaf0 !important;
+}
+
+#courseScreen .course-list-toolbar .toolbar-actions {
+  display: flex !important;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+#courseScreen .course-list-toolbar .btn {
+  white-space: nowrap;
+}
+
+/* Rename must not be sticky */
+#courseScreen .list-title-heading {
+  position: relative !important;
+  top: auto !important;
+}
+
+/* TABLET */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #courseScreen #courseLists.list-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* MOBILE */
+@media (max-width: 767.98px) {
+
+  #courseScreen #courseLists.list-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+
+  #courseScreen #courseLists .list-card {
+    min-height: 78px;
+    padding: 12px;
+    border-radius: 13px;
+  }
+
+  #courseScreen #courseLists .list-card-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+
+  #courseScreen #courseLists .list-card-text h5 {
+    font-size: 12px;
+  }
+
+  #courseScreen #courseLists .list-card-text small {
+    font-size: 9px;
+  }
+
+  #courseScreen #courseHomeBar {
+    top: 62px !important;
+  }
+
+  #courseScreen .course-list-toolbar {
+    top: 62px !important;
+    gap: 6px !important;
+  }
+
+  #courseScreen .course-list-toolbar .back-btn,
+  #courseScreen .course-list-toolbar .toolbar-actions .btn {
+    font-size: 12px;
+    padding: 7px 9px;
+  }
+}
