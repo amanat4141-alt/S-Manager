@@ -2561,3 +2561,30 @@ body {
     padding: 7px 10px;
   }
 }
+
+
+
+
+/* Center Login Screen on Laptop and Desktop */
+#authScreen {
+  width: 100%;
+  min-height: calc(100vh - 76px);
+  display: flex;
+  justify-content: center !important;
+  align-items: center !important;
+  padding: 30px 16px;
+  box-sizing: border-box;
+}
+
+#authScreen .auth-card,
+#authScreen .login-card {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+@media (max-width: 767.98px) {
+  #authScreen {
+    min-height: calc(100vh - 62px);
+    padding: 20px 14px;
+  }
+}
