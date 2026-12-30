@@ -1,8 +1,12 @@
 /* =========================================================
    COURSE MERGED SYSTEM
    CPIA / UNIDA data and Firebase bridge are preserved.
-   Updated: Monthly Expiry, Payment Report, Confirmation,
-   Responsive Cards and Sticky Navigation.
+   Updated:
+   - Monthly Expiry
+   - Payment Report with individual payment amounts
+   - Confirmation
+   - Responsive Cards
+   - Sticky Navigation
 ========================================================= */
 
 (() => {
@@ -1608,6 +1612,7 @@
     }
 
     const isEdit = form.dataset.mode === "edit";
+    const studentId = form.dataset.id;
 
     const details =
       `Name: ${nome} ${cognome}\n` +
@@ -1621,7 +1626,7 @@
       () => {
 
         if (isEdit) {
-          const found = findStudent(form.dataset.id);
+          const found = findStudent(studentId);
 
           if (!found) return;
 
@@ -1734,13 +1739,13 @@
   /* =======================================================
      PAYMENT
      Expiry automatically increases by one month.
+     If already expired, renewal starts from payment date.
   ======================================================= */
 
   function paymentForm(id) {
     if (!courseEditMode) return;
 
     const found = findStudent(id);
-
     if (!found) return;
 
     const student = found.student;
@@ -1750,7 +1755,17 @@
       student.expiryDate ||
       "";
 
-    const nextExpiry = addOneMonth(oldExpiry);
+    const paymentDate = dateString();
+
+    const oldDate = dateValue(oldExpiry);
+    const payDate = dateValue(paymentDate);
+
+    const renewalBase =
+      oldDate && oldDate >= payDate
+        ? oldExpiry
+        : paymentDate;
+
+    const nextExpiry = addOneMonth(renewalBase);
 
     showModal(
       "Payment Record",
@@ -1780,7 +1795,7 @@
             <input name="paymentDate"
                    type="date"
                    class="form-control"
-                   value="${dateString()}"
+                   value="${paymentDate}"
                    required>
           </div>
 
@@ -1798,7 +1813,8 @@
             </label>
 
             <input class="form-control"
-                   value="${esc(nextExpiry)}"
+                   id="coursePreviewExpiry"
+                   value="${esc(formatDate(nextExpiry))}"
                    readonly>
           </div>
 
@@ -1813,6 +1829,26 @@
         </form>
       `
     );
+
+    const form = $("coursePaymentForm");
+
+    form.addEventListener("change", event => {
+      if (event.target.name !== "paymentDate") return;
+
+      const selectedDate = dateValue(event.target.value);
+
+      if (!selectedDate) return;
+
+      const currentExpiry = dateValue(oldExpiry);
+
+      const base =
+        currentExpiry && currentExpiry >= selectedDate
+          ? oldExpiry
+          : event.target.value;
+
+      $("coursePreviewExpiry").value =
+        formatDate(addOneMonth(base));
+    });
   }
 
   function savePayment(event) {
@@ -1843,18 +1879,28 @@
       student.expiryDate ||
       "";
 
-    const newExpiry = addOneMonth(oldExpiry);
+    const selectedDate = dateValue(paymentDate);
+    const currentExpiry = dateValue(oldExpiry);
 
     if (!Number.isFinite(amount) || amount <= 0) {
       alert("Enter a valid payment amount.");
       return;
     }
 
-    if (
-      !dateValue(paymentDate) ||
-      !newExpiry
-    ) {
-      alert("Student must have a valid expiry date and payment date.");
+    if (!selectedDate) {
+      alert("Enter a valid payment date.");
+      return;
+    }
+
+    const renewalBase =
+      currentExpiry && currentExpiry >= selectedDate
+        ? oldExpiry
+        : paymentDate;
+
+    const newExpiry = addOneMonth(renewalBase);
+
+    if (!newExpiry) {
+      alert("Unable to calculate new expiry date.");
       return;
     }
 
@@ -1866,6 +1912,7 @@
       `Payment Date: ${formatDate(paymentDate)}\n` +
       `Old Expiry: ${formatDate(oldExpiry)}\n` +
       `New Expiry: ${formatDate(newExpiry)}`,
+
       () => {
 
         if (!Array.isArray(student.paymentHistory)) {
@@ -1892,10 +1939,14 @@
         alert("Payment saved successfully.");
 
       },
+
       "courseModal",
-      () => bootstrap.Modal
-        .getOrCreateInstance($("courseModal"))
-        .show()
+
+      () => {
+        bootstrap.Modal
+          .getOrCreateInstance($("courseModal"))
+          .show();
+      }
     );
   }
 
@@ -1977,6 +2028,7 @@
 
   /* =======================================================
      MONTHLY PAYMENT REPORT
+     Shows every payment date and amount separately.
   ======================================================= */
 
   function renderMonthlyReport(month) {
@@ -1995,6 +2047,10 @@
         student.paymentHistory || []
       ).filter(payment =>
         monthKey(payment.paymentDate) === selectedMonth
+      ).sort((a, b) =>
+        String(a.paymentDate).localeCompare(
+          String(b.paymentDate)
+        )
       );
 
       const total = records.reduce(
@@ -2071,8 +2127,8 @@
               <th>#</th>
               <th>Student</th>
               <th>Status</th>
-              <th>Payment Date(s)</th>
-              <th>Amount</th>
+              <th>Payment Details</th>
+              <th>Total</th>
             </tr>
 
           </thead>
@@ -2105,9 +2161,14 @@
                       <td>
                         ${
                           row.records.length
-                            ? row.records.map(payment =>
-                                esc(formatDate(payment.paymentDate))
-                              ).join("<br>")
+                            ? row.records.map(payment => `
+                                <div class="mb-1">
+                                  <strong>
+                                    ${esc(formatDate(payment.paymentDate))}
+                                  </strong>
+                                  — €${Number(payment.amount || 0).toFixed(2)}
+                                </div>
+                              `).join("")
                             : "—"
                         }
                       </td>
@@ -2117,14 +2178,6 @@
                           row.paid
                             ? "€" + row.total.toFixed(2)
                             : "—"
-                        }
-
-                        ${
-                          row.records.length > 1
-                            ? `<small class="d-block text-secondary">
-                                 ${row.records.length} payments
-                               </small>`
-                            : ""
                         }
                       </td>
 
