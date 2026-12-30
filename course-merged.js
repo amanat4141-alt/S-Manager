@@ -4,7 +4,7 @@
    Updated:
    - Monthly Expiry
    - Payment Report with individual payment amounts
-   - Confirmation
+   - Styled Confirmation Only
    - Responsive Cards
    - Sticky Navigation
 ========================================================= */
@@ -117,7 +117,8 @@
   }
 
   /* =======================================================
-     CONFIRMATION
+     STYLED CONFIRMATION
+     No native window.confirm fallback.
   ======================================================= */
 
   function confirmCourse(
@@ -141,12 +142,19 @@
       return;
     }
 
-    if (window.confirm(
-      message + (details ? "\n\n" + details : "")
-    )) {
-      onYes();
-    } else if (typeof onNo === "function") {
+    console.error(
+      "Main Styled Confirmation Modal is unavailable. Action cancelled."
+    );
+
+    if (typeof onNo === "function") {
       onNo();
+    }
+
+    if (typeof window.showToast === "function") {
+      window.showToast(
+        "Confirmation system unavailable. Please refresh the page.",
+        "error"
+      );
     }
   }
 
