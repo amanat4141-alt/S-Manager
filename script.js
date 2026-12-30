@@ -138,7 +138,11 @@ function normalizeData(data) {
           // COURSE-এর তথ্যও অক্ষত থাকবে
           scadenza: p.scadenza || p.expiryDate || "",
           expiryDate: p.expiryDate || p.scadenza || "",
-          coursePaid: Boolean(p.coursePaid),
+          coursePaid:
+  p.coursePaid === true ||
+  p.coursePaid === "true" ||
+  p.coursePaid === 1 ||
+  p.coursePaid === "1",
           paymentHistory: Array.isArray(p.paymentHistory)
             ? p.paymentHistory
             : []
